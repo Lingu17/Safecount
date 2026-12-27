@@ -7,6 +7,8 @@
   Researchers learn how many patients match a question. They never learn who.
 </p>
 
+<p align="center">Created by <a href="https://github.com/Lingu17">Lingraj</a></p>
+
 <p align="center">
   <a href="#quick-start">Quick start</a> &nbsp;|&nbsp;
   <a href="#proof">Proof</a> &nbsp;|&nbsp;
@@ -294,4 +296,8 @@ Skip the second line if Microsoft Edge is installed.
 | [NOTES.md](NOTES.md) | The same topics in more detail |
 | [DECISIONS.md](DECISIONS.md) | Each decision, what we rejected and why |
 
-Data: Coherent Data Set, MITRE, CC BY 4.0. All patients are synthetic, and the data is not included here. Built for the Dumroo Hackathon 2026.
+## Author
+
+Created by **Lingraj** ([@Lingu17](https://github.com/Lingu17)) for the Dumroo Hackathon 2026.
+
+Data: Coherent Data Set, MITRE, CC BY 4.0. All patients are synthetic, and the data is not included here.
