@@ -10,6 +10,10 @@
 <p align="center">Created by <a href="https://github.com/Lingu17">Lingraj</a></p>
 
 <p align="center">
+  <a href="https://github.com/Lingu17/Safecount/actions/workflows/tests.yml"><img src="https://github.com/Lingu17/Safecount/actions/workflows/tests.yml/badge.svg" alt="Result of the latest automatic test run"></a>
+</p>
+
+<p align="center">
   <a href="#quick-start">Quick start</a> &nbsp;|&nbsp;
   <a href="#proof">Proof</a> &nbsp;|&nbsp;
   <a href="#architecture">Architecture</a> &nbsp;|&nbsp;
@@ -29,7 +33,7 @@
     <td align="center"><h3>1,889,780</h3>rows compared with<br>the raw files, 0 wrong</td>
     <td align="center"><h3>31,000</h3>random questions,<br>0 different answers</td>
     <td align="center"><h3>25 of 25</h3>bad inputs and<br>attacks handled</td>
-    <td align="center"><h3>248</h3>automated<br>tests passing</td>
+    <td align="center"><h3>252</h3>automated<br>tests passing</td>
   </tr>
 </table>
 
@@ -80,7 +84,7 @@ Every number here was measured on the supplied data. Each has a command, so you 
 | Other questions are right too | **31,000** random questions over all 117 numeric lab tests, 0 different | `python tools/audit.py --data <folder> --questions 10000` |
 | No identity got out | **458,000** stored values searched, 0 found | `python -m clinical run --data <folder>` |
 | It survives bad data and hostile questions | **25 of 25** handled | `python -m clinical stress --data <folder>` |
-| The code does what it says | **248** tests passing | `python -m pytest` |
+| The code does what it says | **252** tests passing, also run by GitHub on every push | `python -m pytest` |
 
 ## Architecture
 
@@ -265,7 +269,7 @@ Measured on a Windows 11 laptop with Python 3.14.
 | Full run on 1,891,032 rows | 47 seconds, or up to 75 with other work running |
 | Finding the patients for the main question | 4 ms |
 | Privacy check, first 60 questions | about 30 ms each |
-| Privacy check, next 60 questions | about 0.4 seconds each, 4.5 seconds at worst |
+| Privacy check, next 60 questions | about 100 ms each, 0.5 seconds at worst |
 
 ## Run the tests
 
@@ -288,7 +292,7 @@ Skip the second line if Microsoft Edge is installed.
 ## Limits, stated plainly
 
 - There are no logins, so the app answers only on the same computer. It is for research counts, not patient care.
-- A question very close to an earlier one gets an approximate count. After about 60 varied questions, checks take longer. Running the pipeline again starts a new memory.
+- A question very close to an earlier one gets an approximate count. Running the pipeline again starts a new memory.
 - `secrets/pseudonym.key` is created on the first run and keeps made-up IDs stable. Never share it or commit it.
 
 ## More

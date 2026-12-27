@@ -42,6 +42,17 @@ def test_private_answer_matches_raw_files(seed, make_folder, key_file, tmp_path)
     assert private_answer(tmp_path / "out") == raw_answer(folder) > 0
 
 
+@pytest.mark.parametrize("seed", range(4))
+def test_both_answers_convert_the_international_hba1c_unit(seed, make_folder, key_file, tmp_path):
+    tables = random_tables(seed)
+    before = raw_answer(make_folder(tables, "percent"))
+    for row in tables["observations"][::2]:
+        row |= {"VALUE": f"{(float(row['VALUE']) - 2.152) / 0.09148:.4f}", "UNITS": "mmol/mol"}
+    folder = make_folder(tables, "mixed")
+    pipeline.build(folder, tmp_path / "out", key_file)
+    assert private_answer(tmp_path / "out") == raw_answer(folder) == before > 0
+
+
 def test_answer_survives_row_order_and_a_new_key(make_folder, key_file, tmp_path):
     tables = random_tables(3)
     pipeline.build(make_folder(tables), tmp_path / "a", key_file)

@@ -31,10 +31,14 @@ def raw_answer(folder):
     }
     found = set()
     for row in _rows(folder, "observations"):
-        if row["CODE"] != "4548-4" or row["PATIENT"] not in eligible or row["UNITS"] != "%":
+        if row["CODE"] != "4548-4" or row["PATIENT"] not in eligible or row["UNITS"] not in ("%", "mmol/mol"):
             continue
         value = row["VALUE"]
         is_number = value.replace(".", "", 1).isdigit()
-        if is_number and float(value) > 5.7 and row["DATE"][:10] > first_dose[row["PATIENT"]]:
+        if not is_number:
+            continue
+        # The published formula that turns the international HbA1c unit into percent.
+        percent = float(value) if row["UNITS"] == "%" else round(float(value) * 0.09148 + 2.152, 4)
+        if percent > 5.7 and row["DATE"][:10] > first_dose[row["PATIENT"]]:
             found.add(row["PATIENT"])
     return len(found)

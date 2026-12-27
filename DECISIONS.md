@@ -23,3 +23,5 @@
 - 2026-12-27: The row-by-row check builds its own copy with a throwaway key, over reading the real key, so checking the data never needs the secret.
 - 2026-12-27: The smallest group size has one home in `disclosure.py`, over a separate copy in each module, so changing it is one edit.
 - 2026-12-27: Merge cells that always appear together before searching, over raising the step limit, because it is exact and also faster.
+- 2026-12-27: Work the equations out again for each question, over keeping them half solved between questions, because it is shorter, easier to explain and faster.
+- 2026-12-27: Run the browser tests on Windows in GitHub Actions, over Linux only, because the fonts and layout match what we designed on.

@@ -8,7 +8,7 @@ from itertools import combinations
 import pytest
 
 from clinical import disclosure
-from clinical.equations import PRIME, Equations
+from clinical.equations import Equations
 from clinical.question import RESEARCH_QUESTION, parse_question
 
 
@@ -180,14 +180,31 @@ def test_no_small_cell_can_be_solved_from_every_answer_together(seed, monkeypatc
     assert not any(_solvable(cell, set(exact), size) for cell in small)
 
 
+def _separate(rows):
+    """Solve equations with exact fractions, sharing no code with the real search."""
+    solved = []
+    for row in rows:
+        for lead, other in solved:
+            row = [a - row[lead] * b for a, b in zip(row, other)]
+        lead = next((index for index, value in enumerate(row) if value), None)
+        if lead is not None:
+            row = [Fraction(value) / row[lead] for value in row]
+            solved = [(first, [a - other[lead] * b for a, b in zip(other, row)]) for first, other in solved]
+            solved.append((lead, row))
+    return solved
+
+
 def _exposed_by_any_sum(equations):
-    """Try every subset of rows, with none of the shortcuts the real search takes."""
-    for size in range(1, len(equations.rows) + 1):
-        for rows in combinations(equations.rows, size):
-            total = [sum(column) % PRIME for column in zip(*rows)]
-            people = sum(cell.bit_count() for value, cell in zip(total, equations.cells) if value)
-            if max(total) == 1 and people < disclosure.MIN_COUNT:
-                return True
+    """Try every group of 1 to 9 people, and ask whether the given counts add up to exactly that group."""
+    solved = _separate([[int(cell & cohort > 0) for cell in equations.cells] for cohort in equations.cohorts])
+    for size in range(1, len(equations.cells) + 1):
+        for group in combinations(range(len(equations.cells)), size):
+            if sum(equations.cells[index].bit_count() for index in group) < disclosure.MIN_COUNT:
+                left = [int(index in group) for index in range(len(equations.cells))]
+                for lead, row in solved:
+                    left = [a - left[lead] * b for a, b in zip(left, row)]
+                if not any(left):
+                    return True
     return False
 
 

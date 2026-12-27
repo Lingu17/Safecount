@@ -130,14 +130,27 @@ def _refused_questions():
     return results
 
 
+def _one_patient_only(output):
+    """Find a lab result that exactly one patient has, so the attack is real on any data."""
+    connection = open_read_only(output / DATASET)
+    try:
+        found = connection.execute(
+            "SELECT code, value FROM lab WHERE value IS NOT NULL"
+            " GROUP BY code, value HAVING COUNT(DISTINCT pid) = 1 ORDER BY code, value LIMIT 1"
+        ).fetchone()
+    finally:
+        connection.close()
+    code, value = found or ("no-such-code", 0)
+    return {"kind": "lab", "name": code, "compare": "=", "value": value}
+
+
 def _question_results(output, clean_answer):
     """Ask hostile questions in order: the near-copy only matters once the real answer is out."""
     near_copy = copy.deepcopy(RESEARCH_QUESTION)
     near_copy["criteria"][1]["compare"] = ">="
-    lab = {"kind": "lab", "name": "4548-4", "compare": "=", "value": 9.6}
     asked = [
         RESEARCH_QUESTION,
-        {"criteria": [lab]},
+        {"criteria": [_one_patient_only(output)]},
         {"criteria": [{"kind": "diagnosis", "name": "no-such-code"}]},
         near_copy,
         {"criteria": [{"kind": "diagnosis", "name": "x' OR 1=1 --"}]},
