@@ -80,7 +80,7 @@ h3 { font-size: 23px; }
 
 .checks ul { list-style: none; margin: 40px 0 28px; padding: 0; }
 .checks li { display: flex; align-items: baseline; gap: 4px 20px; padding: 12px 0; font-size: 20px; border-top: 1px solid var(--line); }
-.checks li strong { flex: none; width: 190px; font-family: var(--display); font-weight: 400; font-size: 46px; line-height: 1; }
+.checks li strong { flex: none; width: 210px; font-family: var(--display); font-weight: 400; font-size: 46px; line-height: 1; }
 .checks > p { color: var(--soft); }
 footer { padding-block: 28px; border-top: 1px solid var(--line); color: var(--soft); font-size: 14px; }
 
@@ -102,4 +102,11 @@ footer { padding-block: 28px; border-top: 1px solid var(--line); color: var(--so
   .place, .place:not(:first-child) { padding: 16px 0 24px; }
   .wall .plaster { writing-mode: horizontal-tb; width: 100%; min-height: 0; padding: 10px; margin: 4px 0 24px; background-size: 64% 100%, 8px 8px, auto; }
   .cover { height: 50px; }
+}
+@media (max-width: 380px) {
+  .masthead { gap: 10px; }
+  .masthead .brand { gap: 7px; font-size: 19px; }
+  .masthead .button { padding: 0 9px; font-size: 13px; }
+  .rules .sum { font-size: 38px; }
+  .sum .plaster { padding-inline: 30px; font-size: 28px; }
 }

@@ -2,7 +2,7 @@
 
 The one-page version is [DESIGN.md](DESIGN.md).
 
-**Idea.** A privacy system should be judged by attacks, so Safecount attacks itself. Every number passes through one gate, every build is scanned for identities, and the main answer is computed in four separate ways that agree. A further 6,000 random questions, covering every numeric lab test, gave the same counts as a plain reading of the raw files.
+**Idea.** A privacy system should be judged by attacks, so Safecount attacks itself. Every number passes through one gate, every build is scanned for identities, and the main answer is computed in four separate ways that agree. A further 31,000 random questions, covering every numeric lab test, gave the same counts as a plain reading of the raw files.
 
 **What the data hid.** Total protein was labelled g/dL with values near 68, which only makes sense in g/L. Globulin had the opposite mistake. The "lab value" column held 2,144 ECG images and waveforms. 70 prescriptions stopped before they started. Two easy mistakes change the answer: counting same-day tests gives 70, and using "5.7 or above" gives 68. We read "had an HbA1c above 5.7%" as at least one later test. Looking only at the first later test gives 48, only at the last gives 35, and requiring every one gives 17. The answer stays 66 if diabetes must be recorded by the first metformin day.
 
@@ -21,7 +21,7 @@ The one-page version is [DESIGN.md](DESIGN.md).
 - Erasing deletes files normally. It does not overwrite the disk.
 - The attack suite runs only from the command line, because uploaded files are erased.
 - The gate searches every sum of its equations that could describe a small group. If the search runs too long, it withholds the answer instead of taking a risk. The first 50 test questions were unaffected. In a run of 120 mixed questions, none of the first 60 was withheld for this reason, and 28 of the next 60 were. Building the dataset again starts a new memory.
-- The check slows as questions build up: about 150 ms after 200 questions.
+- The check slows as questions build up: about 20 ms each for the first 60 mixed questions, and about 0.4 seconds each for the next 60.
 - An approximate answer admits that a close earlier cohort exists, and an unchanged exact answer admits that an added condition removed nobody.
 - A surname without digits is caught only next to a first name, since "Brown" is also a colour in the results.
 - Shifted dates cannot answer seasonal questions.

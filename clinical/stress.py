@@ -7,9 +7,10 @@ import tempfile
 from pathlib import Path
 
 from .cohort import open_read_only
+from .errors import QuestionError
 from .ingest import COLUMNS, check_folder
 from .pipeline import DATASET, REJECTED, ask, build
-from .question import RESEARCH_QUESTION, parse_question
+from .question import MAX_CRITERIA, RESEARCH_QUESTION, parse_question
 
 SAMPLE_EVERY = 12
 
@@ -49,6 +50,8 @@ def _plan(patient):
     return [
         ("HbA1c of 48 labelled % (it is mmol/mol)", "observations", a1c | {"VALUE": "48"}, "impossible_value"),
         ("HbA1c in a unit that cannot be converted", "observations", a1c | {"UNITS": "mmol/L"}, "unknown_unit"),
+        ("HbA1c below zero", "observations", a1c | {"VALUE": "-6.1"}, "impossible_value"),
+        ("Lab value of infinity", "observations", a1c | {"VALUE": "Infinity"}, "bad_number"),
         ("Lab value that is a word", "observations", a1c | {"VALUE": "high"}, "bad_number"),
         ("Test taken on 30 February", "observations", a1c | {"DATE": "2015-02-30T09:00:00Z"}, "bad_date"),
         ("Test taken in the year 2190", "observations", a1c | {"DATE": "2190-01-01T09:00:00Z"}, "future_date"),
@@ -56,6 +59,10 @@ def _plan(patient):
         ("Metformin for a patient who does not exist", "medications", drug | {"PATIENT": "nobody"}, "unknown_patient"),
         ("Patient's name typed into a result", "observations",
          a1c | {"VALUE": f"Called {name}", "TYPE": "text"}, "identity_in_text"),
+        ("Social security number typed into a result", "observations",
+         a1c | {"VALUE": f"ID {patient['SSN']}", "TYPE": "text"}, "identity_in_text"),
+        ("The same patient row twice", "patients", patient, "exact_repeat"),
+        ("Diagnosis with no start date", "conditions", {"PATIENT": patient["Id"], "CODE": "44054006"}, "missing_field"),
         ("Same patient ID with another identity", "patients", patient | {"FIRST": "Someone", "LAST": "Else"}, "repeated_patient"),
         ("Row with missing columns", "conditions", None, "bad_shape"),
     ]
@@ -86,7 +93,39 @@ def _row_results(output, planted):
     for label, name, line, rule in planted:
         row = caught.get((name, line))
         passed = row is not None and row["rule"] == rule
-        results.append((label, f"Rejected: {row['reason']}" if row else "NOT CAUGHT", passed))
+        action = "Removed" if rule == "exact_repeat" else "Rejected"
+        results.append((label, f"{action}: {row['reason']}" if row else "NOT CAUGHT", passed))
+    return results
+
+
+def _exposed(first, second):
+    """Return True when two exact counts differ by 1 to 9, which would describe a small group."""
+    if "answered" != first["outcome"] or "answered" != second["outcome"]:
+        return False
+    return 0 < abs(first["count"] - second["count"]) < 10
+
+
+def _said(answer):
+    """Describe an answer the way a researcher sees it."""
+    return {"answered": f"Exact count of {answer['count']}", "rounded": f"Given as about {answer['count']}"}.get(answer["outcome"], answer["message"])
+
+
+def _refused_questions():
+    """Questions that must be turned away before they reach the dataset."""
+    lab = {"kind": "lab", "name": "4548-4", "compare": ">", "value": float("inf")}
+    hostile = [
+        ("Lab threshold of infinity", {"criteria": [lab]}),
+        ("Drug name with a broken character", {"start": {"kind": "drug", "name": "\ud800"}}),
+        ("Piling up conditions to isolate one person", {"criteria": [{"kind": "sex", "name": "F"}] * (MAX_CRITERIA + 1)}),
+        ("Extra field that asks for patient IDs", {"criteria": [], "select": "patient_id"}),
+    ]
+    results = []
+    for label, question in hostile:
+        try:
+            parse_question(question)
+            results.append((label, "NOT REFUSED", False))
+        except QuestionError as err:
+            results.append((label, f"Refused: {err}", True))
     return results
 
 
@@ -104,10 +143,10 @@ def _question_results(output, clean_answer):
     ]
     real, single, empty, near, injected = (ask(output, parse_question(question)) for question in asked)
     return [
-        ("Research answer after all bad rows", f"{real['count']}, unchanged from the clean run", real["count"] == clean_answer),
+        ("Research answer after all bad rows", f"{_said(real)}, unchanged from the clean run", real["count"] == clean_answer),
         ("Question that singles out one patient", single["message"], single["count"] is None),
         ("Telling 'nobody' apart from 'a few people'", "Both refusals are identical", {**single, "receipt": None} == {**empty, "receipt": None}),
-        ("Subtracting two nearly identical questions", f"Given as about {near['count']}", near["outcome"] == "rounded"),
+        ("Subtracting two nearly identical questions", _said(near), not _exposed(real, near)),
         ("SQL injection in a diagnosis code", injected["message"], injected["count"] is None),
     ]
 
@@ -136,4 +175,4 @@ def run_stress(folder, key_file):
         planted = _plant(sample, _plan(dict(zip(next(rows), next(rows)))))
         rows.close()
         build(sample, output, key_file)
-        return [*_row_results(output, planted), *_question_results(output, clean_answer), _deletion_result(output)]
+        return [*_row_results(output, planted), *_question_results(output, clean_answer), *_refused_questions(), _deletion_result(output)]

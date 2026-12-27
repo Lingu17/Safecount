@@ -1,6 +1,6 @@
 # Safecount: design on one page
 
-**Idea.** A privacy system should be judged by attacks, so Safecount attacks itself. Raw files go through one pass that cleans each row and removes identity, a leak scan that can stop publication, and one gate that every number must pass. The answer, **66**, is reached in four separate ways that agree, and all 1,889,780 stored rows match the raw files.
+**Idea.** A privacy system should be judged by attacks, so Safecount attacks itself. Raw files go through one pass that cleans each row and removes identity, a leak scan that can stop publication, and one gate that every number must pass. The answer, **66**, is reached in four separate ways that agree, all 1,889,780 stored rows match the raw files, and 31,000 random questions gave no different answer.
 
 **Cleaning, with rows affected**
 
@@ -21,7 +21,7 @@ Dates become calendar days as written, and brand names become ingredients. Each 
 
 **Several queries that reveal one person.** We built this instead of only explaining it. The gate remembers every group it has counted and treats each exact count as an equation. If a new count would let someone work out a group of 1 to 9 people, it is approximated from earlier answers or withheld. For real use we would add logins, one memory per research team, and human review of unusual patterns.
 
-**Our own feature.** That memory, and the 16 attacks we run on ourselves. The idea came from Denning's 1979 "tracker" attack and OpenSAFELY's rules on subtracting published counts.
+**Our own feature.** That memory, and the 25 bad inputs and attacks we run on ourselves. The idea came from Denning's 1979 "tracker" attack and OpenSAFELY's rules on subtracting published counts.
 
 **Limits.** No logins, so it answers only on the same computer. After about 60 varied questions, more counts are withheld. An exact answer that stays the same shows that an added condition removed nobody. A surname alone in free text is not caught. Shifted dates cannot answer seasonal questions.
 
