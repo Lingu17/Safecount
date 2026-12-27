@@ -60,6 +60,7 @@ def _object(data, allowed, label):
 def _name(value, label):
     _require(isinstance(value, str) and value.strip(), f"{label} needs a name or code")
     _require(len(value) <= MAX_TEXT, f"{label} name is longer than {MAX_TEXT} characters")
+    _require(value.isprintable(), f"{label} name has a character that cannot be printed")
     return value.strip()
 
 

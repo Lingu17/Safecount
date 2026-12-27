@@ -115,7 +115,29 @@ def test_three_overlapping_counts_cannot_expose_the_people_in_none(scripted):
     assert scripted.ask(a)["outcome"] == "answered"
     assert scripted.ask(b)["outcome"] == "answered"
     assert len(set(range(1, 201)) - a - b) == 5
-    assert scripted.ask(a & b)["outcome"] == "rounded"
+    result = scripted.ask(a & b)
+    assert (result["outcome"], result["count"], result["message"]) == ("refused", None, disclosure.COMBINED)
+
+
+@pytest.mark.parametrize("inside, outside", [(66, 200), (66, 76), (66, 78), (66, 84), (66, 85), (10, 200), (150, 200)])
+def test_an_approximate_count_never_narrows_down_the_small_group(monkeypatch, inside, outside):
+    """Every size that is close to an earlier count must get the same number, or the number is a clue."""
+    shown = {}
+    for size in range(inside + 1, outside):
+        gate = Scripted(monkeypatch, range(1, 201))
+        gate.ask(range(1, outside + 1))
+        gate.ask(range(1, inside + 1))
+        result = gate.ask(range(1, size + 1))
+        if result["outcome"] == "rounded":
+            shown.setdefault((result["count"], size - inside < 10, outside - size < 10), []).append(size)
+    near_inside = {count for count, close, _ in shown if close}
+    near_outside = {count for count, _, close in shown if close}
+    assert len(near_inside) == len(near_outside) == 1
+
+
+def test_a_refused_breakdown_is_logged(scripted):
+    scripted.gate.break_down(Steps([range(5)]), "sex")
+    assert scripted.gate.recent()[0]["outcome"] == "refused"
 
 
 def _solvable(target, cohorts, size):

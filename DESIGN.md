@@ -1,6 +1,6 @@
 # Design
 
-**Idea.** A privacy system should be judged by attacks, so Safecount attacks itself. Every number passes through one gate, every build is scanned for identities, and the main answer is computed twice by separate code. A further 3,000 random questions gave the same counts as a plain reading of the raw files.
+**Idea.** A privacy system should be judged by attacks, so Safecount attacks itself. Every number passes through one gate, every build is scanned for identities, and the main answer is computed twice by separate code. A further 6,000 random questions, covering every numeric lab test, gave the same counts as a plain reading of the raw files.
 
 **What the data hid.** Total protein was labelled g/dL with values near 68, which only makes sense in g/L. Globulin had the opposite mistake. The "lab value" column held 2,144 ECG images and waveforms. 70 prescriptions stopped before they started. Two easy mistakes change the answer: counting same-day tests gives 70, and using "5.7 or above" gives 68.
 
@@ -8,7 +8,7 @@
 
 **Privacy.** IDs are keyed hashes (HMAC-SHA256), so they are stable but cannot be rebuilt without the key. Each patient's dates shift together by 1 to 365 days. Age is calculated before shifting, because a shift across a leap year can change who counts as 18. Birth dates, locations and costs are not stored. Ages above 90 are stored as 90.
 
-**Several queries that reveal one person.** Two safe counts, 66 and 68, reveal a group of 2 when subtracted. The gate remembers every cohort it has counted. If a new cohort sits inside or around an earlier one with a gap of 1 to 9 people, the count is rounded to the nearest 10. Combining several overlapping counts is a harder attack, so the gate also keeps every exact count as an equation. If a new count would let someone solve for a group of 1 to 9 people, it is rounded too. Breakdowns by sex, age and race pass through the same gate, one group at a time. This was optional in the brief; we built it. For real use we would add logins, one ledger per researcher team, and human review of unusual question patterns.
+**Several queries that reveal one person.** Two safe counts, 66 and 68, reveal a group of 2 when subtracted. The gate remembers every cohort it has counted. If a new cohort sits inside or around an earlier one with a gap of 1 to 9 people, only an approximate count is given. That number is worked out from the earlier counts, never from the new one, because rounding the real size can reveal it: after an exact 66, a 65 shown as 70 can only be 65. Combining several overlapping counts is a harder attack, so the gate also keeps every exact count as an equation. If a new count would let someone solve for a group of 1 to 9 people, the count is withheld. Breakdowns by sex, age and race pass through the same gate, one group at a time. This was optional in the brief; we built it. For real use we would add logins, one ledger per researcher team, and human review of unusual question patterns.
 
 **Our own feature.** The attack suite and the memory-keeping gate. The idea came from Denning's 1979 "tracker" attack on statistical databases and from OpenSAFELY's output rules, which warn about subtracting published counts. The step-by-step path shown with each answer is common in OHDSI cohort tools.
 
@@ -18,12 +18,12 @@
 - Answers slow down while a dataset is being built: about 100 ms, and up to 1.4 seconds.
 - Erasing deletes files normally. It does not overwrite the disk.
 - The attack suite runs only from the command line, because uploaded files are erased.
-- The gate searches every sum of its equations that could describe a small group. If the search runs too long, it rounds the answer instead of taking a risk. The first 50 test questions were unaffected. Over 200 overlapping ones, exact answers fell from about 120 to about 85.
+- The gate searches every sum of its equations that could describe a small group. If the search runs too long, it withholds the answer instead of taking a risk. The first 50 test questions were unaffected. In a run of 120 mixed questions, none of the first 60 was withheld for this reason, and 28 of the next 60 were. Building the dataset again starts a new memory.
 - The check slows as questions build up: about 150 ms after 200 questions.
-- Rounding admits that a close earlier cohort exists.
+- An approximate answer admits that a close earlier cohort exists, and an unchanged exact answer admits that an added condition removed nobody.
 - A surname without digits is caught only next to a first name, since "Brown" is also a colour in the results.
 - Shifted dates cannot answer seasonal questions.
-- There are no logins, so the server accepts connections only from the same computer.
+- There are no logins, so the server accepts connections only from the same computer. Requests from other websites are refused.
 
 **Left out, and why.** Random noise: it would make correct answers look wrong. A chatbot that writes queries: it adds wrong answers and a new way in. Full OMOP conversion, Docker and a front-end framework: more to break, and no better answer.
 
@@ -37,6 +37,8 @@
 - The page left an old answer visible after the question was edited. Editing now clears it.
 - The first privacy gate compared only pairs of counts, so three overlapping counts could reveal a small group. The equation check was added, with a separately written solver testing it.
 - The equation check itself still missed groups that appeared only after adding several equations. An automated review pointed this out, and trying every sum on small random cases found 91 leaks in 4,000 sequences. The search now finds all of them.
+- Rounded counts could still give a small group away. In 40 of 1,800 tested pairs the rounded number fitted only one size. Approximate counts now depend only on earlier answers, and the same test finds none.
+- The server failed on a drug name with a broken character, set no size limit on questions, and offered a documentation page that loads scripts from another website. All three were found by attacking it, and fixed.
 - One idea for finding repeated rows faster missed 58 of the 1,249 repeats. It was measured and dropped.
 - The first pages looked like a generic template. The final design uses one idea throughout: a pink plaster always means something is hidden.
 - The dataset list first said "checked by run command" without knowing the result. The run now saves the comparison, and the page shows it.

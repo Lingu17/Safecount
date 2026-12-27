@@ -1,7 +1,7 @@
 html { scroll-padding-top: 80px; }
-.wide { width: 100%; padding-inline: max(24px, (100% - 1200px) / 2); }
+.wide { width: 100%; padding-inline: var(--side); }
 .block { position: relative; padding-block: 88px; }
-.tool { position: absolute; top: 56px; right: max(24px, (100% - 1200px) / 2); width: 190px; height: 190px; filter: drop-shadow(0 16px 14px #4a1a0f2e); }
+.tool { position: absolute; top: 56px; right: var(--side); width: 190px; height: 190px; filter: drop-shadow(0 16px 14px #4a1a0f2e); }
 .checks .tool { top: 50%; width: 300px; height: 300px; transform: translateY(-50%); }
 .checks ul, .checks > p { max-width: 760px; }
 .tint { background: var(--gauze); }
@@ -11,22 +11,22 @@ h3 { font-size: 23px; }
 .buttons { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
 .buttons .button { min-height: 46px; padding: 0 22px; font-size: 16px; }
 
-.hero { background: var(--gauze); padding-block: 44px 44px; overflow: hidden; }
+.hero { background: var(--gauze); padding-block: 34px 40px; overflow: hidden; }
 .pitch { position: relative; }
-.pitch h1 + div { max-width: 520px; margin-top: 22px; }
+.pitch h1 + div { max-width: 520px; margin-top: 18px; }
 .pitch > :not(.model) { position: relative; z-index: 1; }
-.model { position: absolute; top: -40px; right: max(24px, (100% - 1200px) / 2); bottom: -120px; width: min(52%, 640px); margin: 0; pointer-events: none; }
+.model { position: absolute; top: -40px; right: var(--side); bottom: -120px; width: min(52%, 640px); margin: 0; pointer-events: none; }
 .model canvas { display: block; width: 100%; height: 100%; }
 .model figcaption { position: absolute; right: 0; bottom: 0; color: var(--soft); font-size: 12.5px; }
-.hero h1 { font-size: clamp(46px, 6vw, 80px); max-width: 8em; font-weight: 700; line-height: .98; letter-spacing: -.02em; }
+.hero h1 { font-size: clamp(44px, 4.6vw, 72px); max-width: 8em; font-weight: 700; line-height: .98; letter-spacing: -.02em; }
 .pitch p { font-size: 18px; color: var(--soft); }
-.stage { position: relative; z-index: 1; margin-top: 32px; }
+.stage { position: relative; z-index: 1; margin-top: 22px; }
 .controls { display: flex; flex-wrap: wrap; gap: 0 28px; }
 .controls button { min-height: 40px; padding: 0; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--soft); font-size: 16px; font-weight: 400; }
 .controls button:hover { background: none; color: var(--ink); }
 .controls button[aria-pressed=true] { border-color: var(--brand); color: var(--ink); font-weight: 600; }
-.readout { display: flex; align-items: baseline; gap: 14px; margin: 18px 0 14px; min-height: 64px; color: var(--soft); }
-.readout strong { font-family: var(--display); font-weight: 400; font-size: 60px; line-height: 1; color: var(--brand); }
+.readout { display: flex; align-items: baseline; gap: 14px; margin: 12px 0 10px; min-height: 52px; color: var(--soft); }
+.readout strong { font-family: var(--display); font-weight: 400; font-size: 52px; line-height: 1; color: var(--brand); }
 .scene { position: relative; }
 .scene .others { fill: var(--figure); }
 .scene .chosen-people { fill: var(--brand); }

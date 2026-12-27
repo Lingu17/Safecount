@@ -18,7 +18,7 @@ from .question import RESEARCH_QUESTION, parse_question
 from .rawcheck import raw_answer
 
 DATASET, REPORT, REJECTED, LEDGER = "clinical.db", "run_report.json", "rejected_rows.csv", "ledger.db"
-ATTACKS = "attack_report.json"
+ATTACKS, ACCURACY = "attack_report.json", "accuracy_report.json"
 
 
 def build(folder, output, key_file):

@@ -1,11 +1,13 @@
 """Ask many random questions of the private dataset and of the raw files, and compare.
 
 The raw side is written the slow, obvious way and shares no cleaning code with the pipeline.
+It covers every numeric lab test, and saves the result for the Data quality page.
 Usage: python tools/audit.py --data <folder> [--output output] [--questions 1500] [--seed 7]
 """
 
 import argparse
 import csv
+import json
 import operator
 import random
 import sys
@@ -15,19 +17,30 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from clinical.cohort import funnel, open_read_only
-from clinical.pipeline import DATASET
+from clinical.pipeline import ACCURACY, DATASET, read_report
 from clinical.question import parse_question
 
 DRUGS = ("metformin", "lisinopril", "simvastatin", "amlodipine", "hydrochlorothiazide", "clopidogrel", "digoxin",
          "warfarin", "furosemide", "acetaminophen", "fluticasone", "naproxen", "nitroglycerin")
-# Tests whose units the pipeline never converts, so raw values can be compared as written.
-LABS = ("4548-4", "2339-0", "6299-2", "2947-0", "2093-3", "2571-8", "8480-6", "8462-4", "39156-5", "29463-7", "8302-2", "718-7")
+PROTEIN, CREATININE = "2885-2", "38483-4"
 COMPARE = {">": operator.gt, ">=": operator.ge, "<": operator.lt, "<=": operator.le, "=": operator.eq}
 
 
 def rows(folder, name):
     with open(folder / f"{name}.csv", encoding="utf-8-sig", newline="") as handle:
         yield from csv.DictReader(handle)
+
+
+def plain_value(row):
+    """Return a lab number as a careful reader would take it, or None. Only two tests need any thought."""
+    if row["TYPE"] != "numeric" or not row["VALUE"]:
+        return None
+    value = float(row["VALUE"])
+    if row["CODE"] == PROTEIN and value > 20:
+        return round(value / 10, 4)  # written as g/dL, but only possible in g/L
+    if row["CODE"] == CREATININE and value > 75:
+        return None  # nobody survives this
+    return value
 
 
 class RawFiles:
@@ -41,8 +54,9 @@ class RawFiles:
                 if name in row["DESCRIPTION"].lower():
                     self.events["drug"][name][row["PATIENT"]].append((row["START"][:10], None))
         for row in rows(folder, "observations"):
-            if row["CODE"] in LABS and row["VALUE"]:
-                self.events["lab"][row["CODE"]][row["PATIENT"]].append((row["DATE"][:10], float(row["VALUE"])))
+            value = plain_value(row)
+            if value is not None:
+                self.events["lab"][row["CODE"]][row["PATIENT"]].append((row["DATE"][:10], value))
 
     def count(self, question):
         start = question["start"]
@@ -67,9 +81,7 @@ class RawFiles:
         return False
 
 
-def random_question(rng, raw):
-    common = [code for code, patients in raw.events["diagnosis"].items() if len(patients) >= 30]
-    names = {"drug": DRUGS, "diagnosis": common, "lab": LABS, "sex": "FM"}
+def random_question(rng, names, raw):
     kind = rng.choice(["drug", "diagnosis"])
     start = {"kind": kind, "name": rng.choice(names[kind]), "min_age": rng.choice([0, 18, 45]), "max_age": rng.choice([64, 80, 90])}
     criteria = []
@@ -92,14 +104,19 @@ def main():
     parser.add_argument("--seed", type=int, default=7)
     options = parser.parse_args()
     raw, rng = RawFiles(options.data), random.Random(options.seed)
+    common = [code for code, patients in raw.events["diagnosis"].items() if len(patients) >= 10]
+    names = {"drug": DRUGS, "diagnosis": common, "lab": list(raw.events["lab"]), "sex": "FM"}
     dataset = open_read_only(options.output / DATASET)
     different = large = 0
     for _ in range(options.questions):
-        question = random_question(rng, raw)
+        question = random_question(rng, names, raw)
         found = len(funnel(dataset, parse_question(question))[-1][1])
         large += found >= 10
         different += found != raw.count(question)
     dataset.close()
+    facts = {"dataset": read_report(options.output)["dataset"], "questions": options.questions, "different": different,
+             "labs": len(names["lab"]), "diagnoses": len(common)}
+    (options.output / ACCURACY).write_text(json.dumps(facts, indent=2), encoding="utf-8")
     print(f"{options.questions} random questions, {large} matching 10 or more patients, {different} different answers")
     return 1 if different else 0
 

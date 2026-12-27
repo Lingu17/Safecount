@@ -1,4 +1,5 @@
 import copy
+import json
 
 import pytest
 from conftest import random_tables
@@ -19,7 +20,7 @@ def site(tmp_path_factory):
     (root / "key").write_bytes(KEY)
     folder = write_folder(root / "data", random_tables(5, 300))
     pipeline.build(folder, root / "out", root / "key")
-    with TestClient(create_app(root / "out")) as client:
+    with TestClient(create_app(root / "out"), base_url="http://127.0.0.1") as client:
         yield client, folder, root / "out"
 
 
@@ -70,6 +71,16 @@ def test_nothing_in_the_api_identifies_a_patient(site):
     assert "PT-" not in text and "Avery" not in text
 
 
+@pytest.mark.parametrize("same_build", [True, False])
+def test_an_accuracy_check_is_shown_only_for_its_own_build(make_folder, key_file, tmp_path, same_build):
+    out = tmp_path / "out"
+    report = pipeline.build(make_folder(random_tables(3)), out, key_file)
+    check = {"dataset": report["dataset"] if same_build else "earlier", "questions": 5, "different": 0, "labs": 1, "diagnoses": 1}
+    (out / pipeline.ACCURACY).write_text(json.dumps(check), encoding="utf-8")
+    with TestClient(create_app(out), base_url="http://127.0.0.1") as client:
+        assert client.get("/api/overview").json()["accuracy"] == (check if same_build else None)
+
+
 def test_other_hosts_are_refused_and_headers_are_set(site):
     assert site[0].get("/", headers={"Host": "evil.example"}).status_code == 400
     assert "default-src 'self'" in site[0].get("/").headers["Content-Security-Policy"]
@@ -107,3 +118,24 @@ def test_breakdown_never_shows_a_small_group(site, by):
 def test_impossible_breakdowns_get_a_plain_error(site, by, question):
     response = site[0].post("/api/breakdown", json={"question": question, "by": by})
     assert response.status_code == 422 and "breakdown" in response.json()["detail"]
+
+
+@pytest.mark.parametrize("name", ["\ud800", "metformin\u0000", "a\nb"])
+def test_unprintable_names_are_refused(site, name):
+    question = {"start": {"kind": "drug", "name": name}, "criteria": []}
+    assert site[0].post("/api/count", content=json.dumps(question), headers={"content-type": "application/json"}).status_code == 422
+
+
+@pytest.mark.parametrize("origin, status", [("cross-site", 403), ("same-site", 403), ("same-origin", 200), ("none", 200)])
+def test_other_websites_cannot_ask_questions(site, origin, status):
+    assert site[0].post("/api/count", json=RESEARCH_QUESTION, headers={"sec-fetch-site": origin}).status_code == status
+
+
+def test_huge_and_unmeasured_bodies_are_refused(site):
+    assert site[0].post("/api/count", content=b" " * (1024**2 + 1)).status_code == 413
+    assert site[0].post("/api/count", content=iter([b"{}"])).status_code == 413
+
+
+@pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json"])
+def test_pages_that_load_outside_scripts_are_off(site, path):
+    assert site[0].get(path).status_code == 404

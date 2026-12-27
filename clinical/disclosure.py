@@ -18,9 +18,10 @@ BROKEN_DOWN = "broken down"
 
 MESSAGES = {
     ANSWERED: None,
-    ROUNDED: "Rounded to the nearest 10. Combined with earlier answers, the exact count would describe fewer than 10 people.",
+    ROUNDED: "Approximate, because the exact count and an earlier answer would together describe fewer than 10 people.",
     REFUSED: "Fewer than 10 patients match, so no count is given.",
 }
+COMBINED = "Combined with earlier answers, any number here could describe fewer than 10 people, so none is given."
 
 _LEDGER = """
 CREATE TABLE IF NOT EXISTS release (cohort BLOB PRIMARY KEY, size INTEGER NOT NULL) WITHOUT ROWID;
@@ -66,20 +67,22 @@ class Gate:
         """Answer a question with counts that are safe to publish, and log it."""
         with self._lock:
             steps = [(applied, _pack(cohort)) for applied, cohort in funnel(self._dataset, question)]
-            outcome, count = self._decide(steps[-1][1])
+            outcome, count, message = self._decide(steps[-1][1])
             shown = [self._step(applied, cohort) for applied, cohort in steps[:-1]] if outcome != REFUSED else []
             self._log(question, outcome)
-        return {"outcome": outcome, "count": count, "message": MESSAGES[outcome], "steps": shown, "receipt": self._receipt(question)}
+        return {"outcome": outcome, "count": count, "message": message, "steps": shown, "receipt": self._receipt(question)}
 
     def break_down(self, question, by):
         """Split a cohort by sex, race or age. Every group passes the same checks as any question."""
         with self._lock:
             cohort = _pack(funnel(self._dataset, question)[-1][1])
-            if self._decide(cohort)[0] == REFUSED:
-                return {"outcome": REFUSED, "message": MESSAGES[REFUSED], "groups": []}
+            whole, _, message = self._decide(cohort)
+            if whole == REFUSED:
+                self._log(question, REFUSED)
+                return {"outcome": REFUSED, "message": message, "groups": []}
             shown = []
             for name, members in groups(self._dataset, question, by):
-                outcome, count = self._decide(cohort & _pack(members))
+                outcome, count, _ = self._decide(cohort & _pack(members))
                 shown.append({"group": name, "outcome": outcome, "count": count})
             self._log(question, BROKEN_DOWN)
         return {"outcome": BROKEN_DOWN, "message": None, "groups": shown}
@@ -90,27 +93,41 @@ class Gate:
         return parts | {"id": hashlib.sha256("|".join(parts.values()).encode()).hexdigest()[:16]}
 
     def _decide(self, cohort):
+        """Return (outcome, count, message) for one cohort, and remember it if the count is exact."""
         size = cohort.bit_count()
         if size < MIN_COUNT:
-            return REFUSED, None
+            return REFUSED, None, MESSAGES[REFUSED]
         if cohort in self._released:
-            return ANSWERED, size
+            return ANSWERED, size, None
+        about = self._approximate(cohort)
+        if about is not None:
+            return ROUNDED, about, MESSAGES[ROUNDED]
         after = self._equations.with_count(cohort)
-        nested = any(self._exposes(cohort, earlier) for earlier in self._released)
-        if nested or after.expose_a_small_group():
-            return ROUNDED, (size + ROUND_TO // 2) // ROUND_TO * ROUND_TO
+        if after.expose_a_small_group():
+            return REFUSED, None, COMBINED
         self._equations = after
         self._remember(cohort, size)
-        return ANSWERED, size
+        return ANSWERED, size, None
 
-    @staticmethod
-    def _exposes(cohort, earlier):
-        gap = cohort ^ earlier
-        nested = cohort & earlier in (cohort, earlier)
-        return nested and 0 < gap.bit_count() < MIN_COUNT
+    def _approximate(self, cohort):
+        """Return a rounded count if an earlier cohort is 1 to 9 people away, otherwise None.
+
+        Rounding the real size can give it away: after an exact 66, a 65 shown as 70 can only be 65.
+        So the number is worked out from the earlier counts around this one, never from its own size.
+        """
+        size = cohort.bit_count()
+        above = min(earlier.bit_count() for earlier in self._released if cohort & earlier == cohort)
+        below = max((earlier.bit_count() for earlier in self._released if cohort & earlier == earlier), default=0)
+        if above - size >= MIN_COUNT and size - below >= MIN_COUNT:
+            return None
+        if below and above - below < 2 * MIN_COUNT - 1:
+            nearest = (above + below) // 2
+        else:
+            nearest = above if above - size < MIN_COUNT else below
+        return (nearest + ROUND_TO // 2) // ROUND_TO * ROUND_TO
 
     def _step(self, applied, cohort):
-        outcome, count = self._decide(cohort)
+        outcome, count, _ = self._decide(cohort)
         return {"applied": applied, "count": count if outcome == ANSWERED else None}
 
     def _remember(self, cohort, size):

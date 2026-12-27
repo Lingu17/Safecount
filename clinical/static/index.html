@@ -42,6 +42,7 @@
     <div class="page-head"><img class="tool" src="/static/tools/microscope.svg" alt="" width="84" height="84"><div><h1>What cleaning changed</h1>
       <p class="lead">Every row is either stored or listed as rejected. The totals must add up, or nothing is published.</p></div>
       <button type="button" id="quality-report">Download report (JSON)</button></div>
+    <dl class="promises" id="accuracy" aria-label="Checked against the raw files"></dl>
     <div class="sheet"><table id="files"></table></div>
     <div class="heading"><h2>Rules by rows affected</h2><div id="actions-filter"></div></div>
     <div class="sheet"><table id="rules"></table></div>
@@ -52,7 +53,7 @@
       <p class="lead" id="scan"></p></div></div>
     <dl class="promises">
       <div><dt>Small groups</dt><dd>Fewer than 10 patients is always withheld, and 0 looks exactly the same as 9.</dd></div>
-      <div><dt>Combined answers</dt><dd>If a new count could help someone solve for a group of 1 to 9 people, it is rounded.</dd></div>
+      <div><dt>Combined answers</dt><dd>If a new count could help someone solve for a group of 1 to 9 people, it is blurred or withheld.</dd></div>
       <div><dt>Identity</dt><dd>Names, addresses and ID numbers become made-up IDs. Each patient’s dates move together by up to a year.</dd></div>
     </dl>
     <div class="heading"><h2>Attacks on our own system</h2></div>

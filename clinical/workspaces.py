@@ -17,7 +17,7 @@ from .cohort import funnel, open_read_only
 from .disclosure import MIN_COUNT
 from .errors import ClinicalError, DatasetNotFound, UploadError
 from .ingest import COLUMNS
-from .pipeline import ATTACKS, DATASET, LEDGER, REPORT, build_private, read_report
+from .pipeline import ACCURACY, ATTACKS, DATASET, LEDGER, REPORT, build_private, read_report
 from .privacy import Pseudonymizer
 from .question import RESEARCH_QUESTION, parse_question
 from .rawcheck import raw_answer
@@ -191,17 +191,20 @@ class Workspaces:
             if not self._has_default:
                 raise DatasetNotFound("there is no dataset yet, upload one first")
             report = read_report(self._default_output)
-            attacks = self._default_output / ATTACKS
-            shown = json.loads(attacks.read_text(encoding="utf-8")) if attacks.is_file() else []
+            attacks, accuracy = (self._saved(name) for name in (ATTACKS, ACCURACY))
             dataset = open_read_only(self._default_output / DATASET)
             name, verified = report.get("folder", "Default dataset"), report.get("matches_raw_files")
-            return ServedDataset(name, report, dataset, self._default_output / LEDGER, shown, verified)
+            return ServedDataset(name, report, dataset, self._default_output / LEDGER, attacks or (), verified, accuracy)
         workspace = self._find(dataset_id)
         if workspace.status != READY:
             raise DatasetNotFound("this dataset is not ready yet")
         dataset = open_read_only(self._path(dataset_id, "db"))
         ledger = self._path(dataset_id, "ledger.db")
         return ServedDataset(workspace.name, workspace.report, dataset, ledger, verified=workspace.verified)
+
+    def _saved(self, name):
+        path = self._default_output / name
+        return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
 
     def _find(self, dataset_id):
         workspace = self._uploads.get(dataset_id)

@@ -5,6 +5,8 @@
   --plaster: #f4b8a2; --plaster-pad: #fbdfd3; --plaster-ink: #4a1a0f; --bad: #c2121f;
   --display: Candara, Optima, "Gill Sans Nova", "Gill Sans", "Segoe UI", sans-serif;
   --text: "Segoe UI Variable Text", "Segoe UI", -apple-system, "Helvetica Neue", sans-serif;
+  /* Space beside every page: the text column grows slowly, so wide screens keep clear margins. */
+  --side: max(clamp(24px, 5vw, 96px), (100% - max(1120px, 72vw)) / 2);
   color-scheme: light;
   font: 15px/1.5 var(--text);
   font-variant-numeric: lining-nums;
@@ -19,7 +21,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; line-height: 1.1; te
 .skip:focus { left: 8px; top: 8px; padding: 8px 12px; background: var(--white); z-index: 9; }
 :focus-visible { outline: 3px solid var(--brand-mid); outline-offset: 2px; border-radius: 3px; }
 
-.masthead { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 32px; height: 64px; padding: 0 max(24px, (100% - 1200px) / 2); background: var(--white); border-bottom: 1px solid var(--line); }
+.masthead { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 32px; height: 64px; padding: 0 var(--side); background: var(--white); border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); font-family: var(--display); font-weight: 700; font-size: 23px; line-height: 1; text-decoration: none; }
 .masthead nav { display: flex; align-self: stretch; gap: 24px; }
 .masthead nav a { font-size: 14px; display: flex; align-items: center; border-bottom: 3px solid transparent; border-top: 3px solid transparent; color: var(--soft); text-decoration: none; white-space: nowrap; }

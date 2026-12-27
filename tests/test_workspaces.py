@@ -18,7 +18,7 @@ HEADERS = {f"{name}.csv": ",".join(columns) for name, columns in COLUMNS.items()
 
 @pytest.fixture
 def client(tmp_path):
-    with TestClient(create_app(tmp_path / "no-default", tmp_path / "ws")) as running:
+    with TestClient(create_app(tmp_path / "no-default", tmp_path / "ws"), base_url="http://127.0.0.1") as running:
         yield running
 
 
@@ -195,7 +195,7 @@ def test_delete_during_a_build_stops_it(client, tmp_path, monkeypatch):
 
 def test_restart_keeps_ready_datasets_and_their_memory_and_erases_leftovers(tmp_path):
     folder = write_folder(tmp_path / "data", random_tables(5, 300))
-    with TestClient(create_app(tmp_path / "none", tmp_path / "ws")) as client:
+    with TestClient(create_app(tmp_path / "none", tmp_path / "ws"), base_url="http://127.0.0.1") as client:
         dataset = upload(client, folder, "Lasting")
         finished(client, dataset)
         before = count(client, dataset).json()
@@ -203,7 +203,7 @@ def test_restart_keeps_ready_datasets_and_their_memory_and_erases_leftovers(tmp_
     leftover.mkdir(parents=True)
     (leftover / "patients.csv").write_text("Avery Stone")
     (tmp_path / "ws" / "orphan.db").write_bytes(b"")
-    with TestClient(create_app(tmp_path / "none", tmp_path / "ws")) as client:
+    with TestClient(create_app(tmp_path / "none", tmp_path / "ws"), base_url="http://127.0.0.1") as client:
         assert described(client, dataset)["status"] == "ready"
         assert count(client, dataset).json() == before
         assert len(client.get("/api/log", params={"dataset": dataset}).json()) == 2
@@ -219,7 +219,7 @@ def test_abandoned_uploads_are_erased(client, tmp_path, monkeypatch):
 def test_default_dataset_cannot_be_deleted_and_names_are_unique(tmp_path, key_file):
     folder = write_folder(tmp_path / "Main study", random_tables(5, 100))
     pipeline.build(folder, tmp_path / "out", key_file)
-    with TestClient(create_app(tmp_path / "out", tmp_path / "ws")) as client:
+    with TestClient(create_app(tmp_path / "out", tmp_path / "ws"), base_url="http://127.0.0.1") as client:
         (default,) = client.get("/api/datasets").json()
         assert (default["id"], default["name"], default["removable"]) == ("default", "Main study", False)
         assert client.delete("/api/datasets/default").status_code == 422

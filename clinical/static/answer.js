@@ -32,12 +32,12 @@ function breakdown({ question, dataset, breakdowns, fail }) {
   };
   return el("div", { class: "more" },
     el("div", { class: "heading" }, el("h2", {}, "Break this down"), choices("Break down by", options, null, show)),
-    el("p", {}, "Each group is checked like a separate question, so small ones are withheld and later answers may be rounded."), target);
+    el("p", {}, "Each group is checked like a separate question, so small ones are withheld and later answers may be approximate."), target);
 }
 
 export function qualityFacts(overview) {
-  const { name, dataset, version, files, rules, leak_scan, seconds, verified } = overview;
-  return { dataset: name, dataset_sha256: dataset, code_version: version, files, rules, leak_scan, seconds, matches_raw_files: verified };
+  const { name, dataset, version, files, rules, leak_scan, seconds, verified, accuracy } = overview;
+  return { dataset: name, dataset_sha256: dataset, code_version: version, files, rules, leak_scan, seconds, matches_raw_files: verified, accuracy };
 }
 
 // Everything needed to repeat and check a count. It only repeats numbers already shown on the page.
@@ -110,7 +110,7 @@ function escape({ question, words, open }) {
   }
   return el("div", {},
     el("p", { class: "empty" }, "The steps are hidden too, because they could reveal the count. ",
-      options.length ? "To get a number, ask about a wider group:" : "To get a number, choose a broader starting point."),
+      options.length ? "To get a number, change the question:" : "To get a number, choose a broader starting point."),
     el("ul", { class: "escape" }, ...options.map(([label, action, wider]) => el("li", {},
       el("button", { type: "button", "data-action": action, "aria-label": `${action}: ${label}`, on: { click: () => open(wider) } }, label)))));
 }
@@ -118,7 +118,7 @@ function escape({ question, words, open }) {
 function covered({ dataset }) {
   const { patients } = dataset.overview;
   return el("div", { class: "crowd-strip" }, crowd(patients, 0, COLUMNS.matches ? 30 : 108, unitFor(patients)),
-    el("p", {}, `All ${number(patients)} patients in the dataset. The matching group is too small to point at.`));
+    el("p", {}, `All ${number(patients)} patients in the dataset. The matching group is not shown.`));
 }
 
 export function drawAnswer(target, context) {

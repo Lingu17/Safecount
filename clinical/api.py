@@ -16,6 +16,7 @@ from .errors import ClinicalError, DatasetNotFound
 from .question import parse_question
 from .workspaces import DEFAULT, Workspaces, check_headers
 
+MAX_BODY = 1024**2
 STATIC = Path(__file__).parent / "static"
 HEADERS = {
     "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
@@ -24,15 +25,26 @@ HEADERS = {
     "Cache-Control": "no-store",
 }
 
+
+def _refusal(request):
+    """Return (status, reason) for a request that is turned away before its body is read, or None."""
+    if request.url.path.startswith("/api/") and request.headers.get("sec-fetch-site") in ("cross-site", "same-site"):
+        return 403, "other websites cannot use this server"
+    length = request.headers.get("content-length", "")
+    if request.method == "POST" and not (length.isdecimal() and int(length) <= MAX_BODY):
+        return 413, "the request is too large, or does not state its size"
+    return None
+
+
 def _protect(app):
     """Local hosts only, strict headers, and one plain sentence for every bad request."""
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 
     @app.middleware("http")
     async def secure_headers(request: Request, call_next):
-        response = await call_next(request)
-        if not request.url.path.startswith("/docs"):
-            response.headers.update(HEADERS)
+        refusal = _refusal(request)
+        response = JSONResponse({"detail": refusal[1]}, status_code=refusal[0]) if refusal else await call_next(request)
+        response.headers.update(HEADERS)
         return response
 
     @app.exception_handler(ClinicalError)
@@ -103,7 +115,8 @@ def create_app(output, workspace_folder=None):
         yield
         workspaces.close()
 
-    app = FastAPI(title="Safecount", version=__version__, lifespan=lifespan)
+    # The automatic documentation pages load scripts from another website, so they are switched off.
+    app = FastAPI(title="Safecount", version=__version__, lifespan=lifespan, openapi_url=None)
     _protect(app)
     _question_routes(app, workspaces)
     _dataset_routes(app, workspaces)

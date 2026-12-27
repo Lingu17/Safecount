@@ -19,7 +19,7 @@ This loads, cleans, makes private, scans for leaks, answers the question and che
 python -m clinical stress --data path/to/folder        # plant 10 bad rows, make 6 attacks, show each response
 python -m clinical ask questions/early_hypertension.json
 pip install -r requirements.txt
-python tools/audit.py --data path/to/folder            # compare 1,500 random questions with the raw files
+python tools/audit.py --data path/to/folder            # compare 1,500 random questions with the raw files, shown on Data quality
 python -m clinical serve                               # home page at http://127.0.0.1:8000/home
 ```
 
@@ -50,12 +50,12 @@ Measured on a Windows 11 laptop with Python 3.14.
 | Impossible values rejected | 3 |
 | Original identifiers found in output | 0, across 458,277 values |
 | Full run | 29 to 53 seconds, depending on what else is running |
-| Random questions compared with the raw files | 3,000, with 0 different answers |
+| Random questions compared with the raw files | 6,000 across every numeric lab test, with 0 different answers |
 | Finding matching patients | about 5 ms per question |
 | Full dataset uploaded in the browser (341 MB) | ready in 43 seconds, same answer |
 | Privacy check | about 15 ms over the first 50 questions, about 150 ms by the 200th |
 | Attacks handled | 16 of 16 |
-| Automated tests | 202 passing |
+| Automated tests | 223 passing |
 
 ## How it fits together
 

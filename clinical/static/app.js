@@ -74,6 +74,18 @@ function showRules(action) {
     "No rule had to change anything.");
 }
 
+// Only checks that were really made on this dataset are listed.
+function showAccuracy({ verified, accuracy }) {
+  const facts = [];
+  if (verified != null) facts.push(["Main question", verified ? "Same count when separate code reads the raw files directly." : "The raw files gave a different count. Do not rely on this dataset."]);
+  if (accuracy) {
+    const { questions, different, labs, diagnoses } = accuracy;
+    facts.push([`${number(questions)} random questions`, `${number(different)} gave a different count from the raw files.`],
+      ["What they covered", `${number(labs)} lab tests and ${number(diagnoses)} diagnoses, in random mixes with drugs, ages, dates and sex.`]);
+  }
+  find("accuracy").replaceChildren(...facts.map(([title, text]) => el("div", {}, el("dt", {}, title), el("dd", {}, text))));
+}
+
 function showQuality({ files, rules }) {
   table(find("files"), [["File"], ["Rows read", "number"], ["Stored", "number"], ["Rejected or removed", "number"]],
     Object.entries(files).map(([name, total]) => [`${name}.csv`, number(total.read), number(total.stored), number(total.rejected)]));
@@ -98,7 +110,7 @@ function showTrust({ patients, files, leak_scan, min_count: least }) {
 }
 
 async function showLog() {
-  const outcomes = { answered: ["Exact count", "good"], rounded: ["Rounded", "held"], refused: ["Withheld", "held"], "broken down": ["Broken down"] };
+  const outcomes = { answered: ["Exact count", "good"], rounded: ["Approximate", "held"], refused: ["Withheld", "held"], "broken down": ["Broken down"] };
   const { id, words } = current;
   skeleton(find("history"));
   let entries = [];
@@ -154,6 +166,7 @@ async function loadDataset(id) {
   find("version").textContent = `Version ${overview.version}, dataset ${overview.dataset.slice(0, 8)}`;
   clearAnswer();
   showTrust(overview);
+  showAccuracy(overview);
   showQuality(overview);
   showSafety(overview);
   showSwitcher(datasets.list);

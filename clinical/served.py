@@ -24,7 +24,7 @@ ORDER BY 1, 3
 """
 
 
-def _overview(name, report, dataset, attacks, verified):
+def _overview(name, report, dataset, attacks, verified, accuracy):
     rules = [effect | RULES[effect["rule"]]._asdict() for effect in report["rules"]]
     return {
         "name": name,
@@ -37,13 +37,15 @@ def _overview(name, report, dataset, attacks, verified):
         "leak_scan": report["leak_scan"],
         "dataset": report["dataset"],
         "verified": verified,
+        # A comparison made with an earlier build says nothing about this one.
+        "accuracy": accuracy if accuracy and accuracy["dataset"] == report["dataset"] else None,
         "attacks": attacks,
         "research_question": RESEARCH_QUESTION,
     }
 
 
 class ServedDataset:
-    def __init__(self, name, report, dataset, ledger_path, attacks=(), verified=None):
+    def __init__(self, name, report, dataset, ledger_path, attacks=(), verified=None, accuracy=None):
         self._dataset = dataset
         self._gate = Gate(dataset, ledger_path, report["dataset"])
         self._lock = threading.Lock()
@@ -51,7 +53,7 @@ class ServedDataset:
         # Codes held by fewer than 10 patients are left out, because listing one admits it exists.
         rows = dataset.execute(_CONCEPTS, {"least": MIN_COUNT})
         self.concepts = [dict(zip(("kind", "code", "name", "unit"), row)) for row in rows]
-        self.overview = _overview(name, report, dataset, list(attacks), verified)
+        self.overview = _overview(name, report, dataset, list(attacks), verified, accuracy)
 
     def _use(self, action, *arguments):
         """Run one gate action. The lock means a dataset is never deleted halfway through an answer."""
