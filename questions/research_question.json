@@ -1,0 +1,20 @@
+{
+  "start": {
+    "kind": "drug",
+    "name": "metformin",
+    "min_age": 18
+  },
+  "criteria": [
+    {
+      "kind": "diagnosis",
+      "name": "44054006"
+    },
+    {
+      "kind": "lab",
+      "name": "4548-4",
+      "compare": ">",
+      "value": 5.7,
+      "when": "after"
+    }
+  ]
+}

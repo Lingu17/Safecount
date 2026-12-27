@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Safecount</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+<script type="module" src="/static/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <a class="brand" href="#ask"><img src="/static/icon.svg" alt="" width="22" height="22">Safecount</a>
+  <nav aria-label="Main">
+    <a href="#ask">Ask</a>
+    <a href="#quality">Data quality</a>
+    <a href="#safety">Safety</a>
+    <a href="#log">Question log</a>
+  </nav>
+</header>
+<main id="main" tabindex="-1">
+  <p id="failure" class="failure" role="alert" hidden></p>
+
+  <section id="view-ask" class="view">
+    <h1>How many patients…</h1>
+    <form id="question">
+      <div id="clauses" class="clauses"></div>
+      <div class="adders" role="group" aria-label="Add a condition">
+        <span>Add</span>
+        <button type="button" data-add="diagnosis">Diagnosis</button>
+        <button type="button" data-add="lab">Lab result</button>
+        <button type="button" data-add="drug">Drug</button>
+        <button type="button" data-add="sex">Sex</button>
+      </div>
+      <div class="actions">
+        <button class="primary" type="submit">Count patients</button>
+        <button type="button" id="reset">Reset to the research question</button>
+      </div>
+    </form>
+    <div id="answer" class="answer" aria-live="polite"></div>
+  </section>
+
+  <section id="view-quality" class="view" hidden>
+    <h1>What cleaning changed</h1>
+    <p class="lead">Every row in the four files is stored or listed as rejected. The totals must add up, or nothing is published.</p>
+    <div class="scroll"><table id="files"></table></div>
+    <h2>Rules, by rows affected</h2>
+    <div class="scroll"><table id="rules"></table></div>
+  </section>
+
+  <section id="view-safety" class="view" hidden>
+    <h1>What protects patients</h1>
+    <p class="lead" id="scan"></p>
+    <dl class="promises">
+      <div><dt>Small groups</dt><dd>Fewer than 10 patients is always refused, and the refusal reads the same whether the true count is 0 or 9.</dd></div>
+      <div><dt>Subtraction</dt><dd>Each new cohort is compared with every cohort already counted. If one sits inside the other with a gap of 1 to 9 people, the new count is rounded.</dd></div>
+      <div><dt>Identity</dt><dd>Names, addresses and ID numbers become made-up IDs. Each patient’s dates move together by up to a year, so time between events stays exact.</dd></div>
+    </dl>
+    <h2>Attacks we ran on our own system</h2>
+    <div class="scroll"><table id="attacks"></table></div>
+  </section>
+
+  <section id="view-log" class="view" hidden>
+    <h1>Question log</h1>
+    <p class="lead">Every question and its outcome. Counts are never stored here.</p>
+    <div class="scroll"><table id="history"></table></div>
+  </section>
+</main>
+<footer>Synthetic patients only. Coherent Data Set, MITRE, CC BY 4.0. <span id="version"></span></footer>
+</body>
+</html>

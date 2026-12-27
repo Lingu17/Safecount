@@ -1,0 +1,8 @@
+data/
+output/
+secrets/
+__pycache__/
+.pytest_cache/
+*.pyc
+.venv/
+SESSION_STATE.md
