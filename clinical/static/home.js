@@ -9,7 +9,7 @@ let chosen = "66";
 function draw() {
   const hidden = chosen === "";
   // While covered, the crowd behind is drawn with nobody marked, so the picture gives nothing away.
-  find("crowd").replaceChildren(crowd(STARTED, Number(chosen), narrow.matches ? 24 : 54));
+  find("crowd").replaceChildren(crowd(STARTED, Number(chosen), narrow.matches ? 24 : 72));
   find("cover").classList.toggle("on", hidden);
   find("cover").setAttribute("aria-hidden", String(!hidden));
   find("readout").textContent = hidden ? "Withheld" : chosen;

@@ -15,6 +15,7 @@ let current = null; // { id, overview, words } of the dataset on screen
 let editor;
 let library;
 let datasets;
+let previous = null; // the last answer shown, so a changed question can be compared with it
 
 function clearAnswer() {
   clearFailure();
@@ -52,7 +53,8 @@ async function ask(event) {
     const result = await request(`/api/count?dataset=${dataset.id}`, { body: question });
     // Drop the answer if the question or dataset changed while it was being counted.
     if (dataset !== current || JSON.stringify(question) !== JSON.stringify(editor.question)) return;
-    drawAnswer(find("answer"), { question, result, words: dataset.words, dataset, breakdowns: {}, fail: showFailure, open: openQuestion });
+    const different = previous?.title === dataset.words.title(question) ? null : previous;
+    previous = drawAnswer(find("answer"), { question, result, words: dataset.words, dataset, breakdowns: {}, previous: different, fail: showFailure, open: openQuestion });
   } catch (error) {
     clearAnswer();
     showFailure(error);
@@ -121,8 +123,9 @@ async function showLog() {
     throw error;
   }
   if (id !== current?.id) return;
-  table(find("history"), [["Asked", "time"], ["Question"], ["Outcome"]],
-    entries.map((entry) => [new Date(entry.asked_at).toLocaleString(), words.title(entry.question), pill(...outcomes[entry.outcome])]),
+  table(find("history"), [["Asked", "time"], ["Question"], ["Outcome"], ["", "end"]],
+    entries.map((entry) => [new Date(entry.asked_at).toLocaleString(), words.title(entry.question), pill(...outcomes[entry.outcome]),
+      el("button", { type: "button", class: "small", "aria-label": `Ask again: ${words.title(entry.question)}`, on: { click: () => openQuestion(entry.question) } }, "Ask again")]),
     "No questions yet.");
 }
 
@@ -156,6 +159,7 @@ async function loadDataset(id) {
   for (const name of ["files", "rules", "attacks"]) skeleton(find(name));
   const [overview, concepts] = await Promise.all([request(`/api/overview?dataset=${id}`), request(`/api/concepts?dataset=${id}`)]);
   current = { id, overview, words: new Words(concepts) };
+  previous = null;
   localStorage.setItem(REMEMBERED, id);
   editor.words = current.words;
   editor.load(editor.question ?? overview.research_question);

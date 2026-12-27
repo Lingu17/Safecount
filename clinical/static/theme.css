@@ -5,8 +5,8 @@
   --plaster: #f4b8a2; --plaster-pad: #fbdfd3; --plaster-ink: #4a1a0f; --bad: #c2121f;
   --display: Candara, Optima, "Gill Sans Nova", "Gill Sans", "Segoe UI", sans-serif;
   --text: "Segoe UI Variable Text", "Segoe UI", -apple-system, "Helvetica Neue", sans-serif;
-  /* Space beside every page: the text column grows slowly, so wide screens keep clear margins. */
-  --side: max(clamp(24px, 5vw, 96px), (100% - max(1120px, 72vw)) / 2);
+  /* Space beside every page: a slim margin, so the content fills the screen. Only very wide screens get more. */
+  --side: max(clamp(20px, 3.4vw, 60px), (100% - 1800px) / 2);
   color-scheme: light;
   font: 15px/1.5 var(--text);
   font-variant-numeric: lining-nums;

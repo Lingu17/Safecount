@@ -112,7 +112,7 @@ class Gate:
     def _approximate(self, cohort):
         """Return a rounded count if an earlier cohort is 1 to 9 people away, otherwise None.
 
-        Rounding the real size can give it away: after an exact 66, a 65 shown as 70 can only be 65.
+        Rounding the real size can give it away: after an exact 46, a 45 shown as 50 can only be 45.
         So the number is worked out from the earlier counts around this one, never from its own size.
         """
         size = cohort.bit_count()

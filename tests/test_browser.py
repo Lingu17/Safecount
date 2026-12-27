@@ -111,6 +111,41 @@ def test_breakdown_download_and_other_pages(site, page):
     assert page.problems == []
 
 
+def test_compare_with_the_previous_answer_and_ask_again_from_the_log(site, page):
+    address, expected = site
+    page.goto(address)
+    count(page)
+    playwright.expect(page.locator(".total strong")).to_have_text(str(expected))
+    playwright.expect(page.locator(".previous")).to_have_count(0)
+    page.locator("#sentence").get_by_role("button", name="with HbA1c above 5.7").click()
+    page.get_by_label("Value").fill("50")
+    page.get_by_role("button", name="Done").click()
+    count(page)
+    playwright.expect(page.locator(".previous b")).to_have_text(str(expected))
+    page.get_by_role("link", name="Question log").click()
+    page.get_by_role("button", name="Ask again").nth(1).click()
+    playwright.expect(page.locator("#sentence")).to_contain_text("with HbA1c above 5.7%")
+    count(page)
+    playwright.expect(page.locator(".total strong")).to_have_text(str(expected))
+    playwright.expect(page.locator(".previous b")).to_have_text("Withheld")
+    assert page.problems == []
+
+
+def test_the_query_can_be_read_and_the_report_prints_without_buttons(site, page):
+    page.goto(site[0])
+    count(page)
+    page.get_by_role("button", name="Show query").click()
+    playwright.expect(page.locator(".query li")).to_have_count(5)
+    playwright.expect(page.locator(".query")).to_contain_text(":name = 4548-4")
+    page.keyboard.press("Escape")
+    playwright.expect(page.locator(".query")).to_have_count(0)
+    page.emulate_media(media="print")
+    playwright.expect(page.locator(".report-line")).to_be_visible()
+    playwright.expect(page.locator(".total strong")).to_be_visible()
+    playwright.expect(page.get_by_role("button", name="Print report")).to_be_hidden()
+    assert page.problems == []
+
+
 def test_phone_width_does_not_scroll_sideways(site, page):
     page.set_viewport_size({"width": 360, "height": 740})
     page.goto(site[0])

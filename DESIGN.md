@@ -1,48 +1,43 @@
-# Design
+# Safecount: design on one page
 
-**Idea.** A privacy system should be judged by attacks, so Safecount attacks itself. Every number passes through one gate, every build is scanned for identities, and the main answer is computed twice by separate code. A further 6,000 random questions, covering every numeric lab test, gave the same counts as a plain reading of the raw files.
+**Idea.** A privacy system should be judged by attacks, so Safecount attacks itself. Raw files go through one pass that cleans each row and removes identity, a leak scan that can stop publication, and one gate that every number must pass. The answer, **66**, is reached in four separate ways that agree, and all 1,889,780 stored rows match the raw files.
 
-**What the data hid.** Total protein was labelled g/dL with values near 68, which only makes sense in g/L. Globulin had the opposite mistake. The "lab value" column held 2,144 ECG images and waveforms. 70 prescriptions stopped before they started. Two easy mistakes change the answer: counting same-day tests gives 70, and using "5.7 or above" gives 68.
+**Cleaning, with rows affected**
 
-**Cleaning.** Rows are rejected only when they cannot be trusted. Exact copies are removed. Near-copies are kept, because their visits or stop dates differ. Blanks are never filled in. Each file must satisfy *read = stored + rejected*, or nothing is published. The web page lists every rule with its row count.
+| Case | Decision | Rows |
+|---|---|---|
+| Exact repeats | Removed and listed | 1,249 |
+| Impossible values | Rejected and listed | 3 |
+| Unit label contradicts the value (total protein "68 g/dL" is really g/L) | Repaired | 40,186 |
+| Unit spelled in different ways | One spelling | 5,058 |
+| Images and waveforms in the value column | Withheld | 2,144 |
+| Stop date before start date | Stop cleared | 70 |
+| Blank optional fields | Kept blank, never guessed | 35,826 |
+| Record for an unknown patient | Rejected | 0 |
 
-**Privacy.** IDs are keyed hashes (HMAC-SHA256), so they are stable but cannot be rebuilt without the key. Each patient's dates shift together by 1 to 365 days. Age is calculated before shifting, because a shift across a leap year can change who counts as 18. Birth dates, locations and costs are not stored. Ages above 90 are stored as 90.
+Dates become calendar days as written, and brand names become ingredients. Each file must satisfy *read = stored + rejected*, or nothing is published.
 
-**Several queries that reveal one person.** Two safe counts, 66 and 68, reveal a group of 2 when subtracted. The gate remembers every cohort it has counted. If a new cohort sits inside or around an earlier one with a gap of 1 to 9 people, only an approximate count is given. That number is worked out from the earlier counts, never from the new one, because rounding the real size can reveal it: after an exact 66, a 65 shown as 70 can only be 65. Combining several overlapping counts is a harder attack, so the gate also keeps every exact count as an equation. If a new count would let someone solve for a group of 1 to 9 people, the count is withheld. Breakdowns by sex, age and race pass through the same gate, one group at a time. This was optional in the brief; we built it. For real use we would add logins, one ledger per researcher team, and human review of unusual question patterns.
+**Privacy.** Names, addresses and ID numbers become keyed hashes. All of a patient's dates move together by 1 to 365 days. Age is worked out before shifting, so the answer does not change. Birth dates are not stored.
 
-**Our own feature.** The attack suite and the memory-keeping gate. The idea came from Denning's 1979 "tracker" attack on statistical databases and from OpenSAFELY's output rules, which warn about subtracting published counts. The step-by-step path shown with each answer is common in OHDSI cohort tools.
+**Several queries that reveal one person.** We built this instead of only explaining it. The gate remembers every group it has counted and treats each exact count as an equation. If a new count would let someone work out a group of 1 to 9 people, it is approximated from earlier answers or withheld. For real use we would add logins, one memory per research team, and human review of unusual patterns.
 
-**Many datasets.** Researchers can upload their own four files. Every request names its dataset, and each dataset has its own database, ledger, key and date shifts, so nothing is shared. The key is never saved. Reading, cleaning and making private happen in one pass, row by row, so an original identity is never written to the database. That is why the page shows them as one stage.
+**Our own feature.** That memory, and the 16 attacks we run on ourselves. The idea came from Denning's 1979 "tracker" attack and OpenSAFELY's rules on subtracting published counts.
 
-**Limits**
-- Answers slow down while a dataset is being built: about 100 ms, and up to 1.4 seconds.
-- Erasing deletes files normally. It does not overwrite the disk.
-- The attack suite runs only from the command line, because uploaded files are erased.
-- The gate searches every sum of its equations that could describe a small group. If the search runs too long, it withholds the answer instead of taking a risk. The first 50 test questions were unaffected. In a run of 120 mixed questions, none of the first 60 was withheld for this reason, and 28 of the next 60 were. Building the dataset again starts a new memory.
-- The check slows as questions build up: about 150 ms after 200 questions.
-- An approximate answer admits that a close earlier cohort exists, and an unchanged exact answer admits that an added condition removed nobody.
-- A surname without digits is caught only next to a first name, since "Brown" is also a colour in the results.
-- Shifted dates cannot answer seasonal questions.
-- There are no logins, so the server accepts connections only from the same computer. Requests from other websites are refused.
+**Limits.** No logins, so it answers only on the same computer. After about 60 varied questions, more counts are withheld. An exact answer that stays the same shows that an added condition removed nobody. A surname alone in free text is not caught. Shifted dates cannot answer seasonal questions.
 
-**Left out, and why.** Random noise: it would make correct answers look wrong. A chatbot that writes queries: it adds wrong answers and a new way in. Full OMOP conversion, Docker and a front-end framework: more to break, and no better answer.
+**Left out, and why.** Random noise makes right answers look wrong. An AI chat box adds wrong answers and a new way in. Full OMOP conversion and Docker add parts that can break, and no better answer.
 
 ## AI log
 
-**Used for.** An AI coding assistant compared the three briefs, researched existing platforms, profiled the data, and wrote the code, tests and first draft of these documents, under my direction.
+**Used for.** An AI coding assistant compared the briefs, profiled the data, and wrote the code, tests and first drafts, under my direction.
 
 **What it got wrong, and what changed**
-- The first loader took 38 seconds. Caching repeated visit lookups brought it to about 25.
-- The report claimed rows were "kept and flagged" when they were only counted. The wording was corrected.
-- The page left an old answer visible after the question was edited. Editing now clears it.
-- The first privacy gate compared only pairs of counts, so three overlapping counts could reveal a small group. The equation check was added, with a separately written solver testing it.
-- The equation check itself still missed groups that appeared only after adding several equations. An automated review pointed this out, and trying every sum on small random cases found 91 leaks in 4,000 sequences. The search now finds all of them.
-- Rounded counts could still give a small group away. In 40 of 1,800 tested pairs the rounded number fitted only one size. Approximate counts now depend only on earlier answers, and the same test finds none.
-- The server failed on a drug name with a broken character, set no size limit on questions, and offered a documentation page that loads scripts from another website. All three were found by attacking it, and fixed.
-- One idea for finding repeated rows faster missed 58 of the 1,249 repeats. It was measured and dropped.
-- The first pages looked like a generic template. The final design uses one idea throughout: a pink plaster always means something is hidden.
-- The dataset list first said "checked by run command" without knowing the result. The run now saves the comparison, and the page shows it.
-- Deleting a dataset at the moment its build finished could have left its file behind. Both steps now share one lock.
-- Tests exposed a crash when a code's only row was rejected, a lab value of infinity being accepted, and an unclear error for an empty question. All three were fixed.
+- The first gate compared only pairs of counts, so three together could reveal a small group. An equation check was added.
+- That check missed groups that appear only in sums: 91 leaks in 4,000 trials. Now 0.
+- Rounded counts could give a group away. After an exact 66, a 65 shown as 70 can only be 65. This happened in 40 of 1,800 pairs. Now 0.
+- A lab value of infinity was accepted, and a broken character in a drug name crashed the server. Both were fixed.
+- A faster way to find repeats missed 58 of 1,249. It was measured and dropped.
 
-**Rejected.** Most of a long feature list, random noise and an AI chat box. The time went into proving a smaller system.
+**Rejected.** Most of a long feature list, random noise, an AI chat box, and early page designs that looked like templates.
+
+More detail: [NOTES.md](NOTES.md).

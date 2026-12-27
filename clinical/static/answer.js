@@ -50,6 +50,21 @@ async function cohortReceipt({ question, result, words, dataset, breakdowns }) {
   };
 }
 
+// The exact SQL, one query per step, in the order the steps are applied.
+async function showQuery({ question, words }) {
+  const queries = await request("/api/explain", { body: question });
+  const { start, criteria } = question;
+  const applied = [...(start ? ["start"] : []), ...((start?.min_age ?? start?.max_age) != null ? ["age"] : []), ...criteria.keys()];
+  const labels = ["Everyone in the dataset", ...applied.map((step) => words.step(question, step))];
+  const dialog = el("dialog", { class: "query", "aria-label": "Query behind this count", on: { close: () => dialog.remove() } },
+    el("form", { method: "dialog", class: "heading" }, el("h2", {}, "Query behind this count"), el("button", { class: "small" }, "Close")),
+    el("p", { class: "hint" }, "Each step finds a set of patients and keeps only those also in the step before. The privacy check runs on the result."),
+    el("ol", {}, ...queries.map(({ sql, parameters }, i) => el("li", {}, el("b", {}, labels[i]), el("code", {}, sql),
+      el("small", {}, Object.entries(parameters).map(([name, value]) => `:${name} = ${value}`).join(", "))))));
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
 function actions(context, headline, summary) {
   const { question, result, words, fail } = context;
   const button = (text, click) => el("button", { type: "button", class: "small", on: { click } }, text);
@@ -58,6 +73,8 @@ function actions(context, headline, summary) {
     copy.textContent = "Copied";
   });
   return el("div", { class: "actions" }, copy,
+    button("Show query", () => showQuery(context).catch(fail)),
+    button("Print report", () => print()),
     button("Download question", () => download("question.json", question)),
     button("Download cohort receipt", () => cohortReceipt(context).then((facts) => download(`receipt-${result.receipt.id}.json`, facts), fail)));
 }
@@ -122,7 +139,7 @@ function covered({ dataset }) {
 }
 
 export function drawAnswer(target, context) {
-  const { question, result, words, dataset } = context;
+  const { question, result, words, dataset, previous } = context;
   const { outcome, count, message, receipt } = result;
   const headline = outcome === "refused" ? "Withheld" : about(outcome, count);
   const summary = message ?? `of ${number(dataset.overview.patients)} patients in the dataset`;
@@ -133,11 +150,14 @@ export function drawAnswer(target, context) {
     ? escape(context)
     : bars(withExclusions(steps, outcome).map((step) => ({ ...step, label: words.step(question, step.applied) })));
   target.replaceChildren(
+    el("p", { class: "report-line" }, `Safecount cohort report. Dataset: ${dataset.overview.name}. Printed ${new Date().toLocaleString()}.`),
     el("div", { class: "result" },
       el("div", { class: `total ${outcome}` }, el("h2", {}, "Patients"), el("strong", {}, headline), el("p", {}, summary),
         rate(context, steps, count, outcome),
+        previous ? el("p", { class: "previous", title: previous.title }, "Previous answer: ", el("b", {}, previous.headline)) : null,
         el("p", { class: "receipt", title: "Identifies this question, dataset and code version" }, "Receipt ", el("code", {}, receipt.id))),
       el("div", { class: "steps" }, el("h2", {}, "Cohort selection"), path),
       outcome === "refused" ? buttons : null),
     ...(outcome === "refused" ? [covered(context)] : [people(steps, count, outcome, buttons), breakdown(context)]));
+  return { title: words.title(question), headline };
 }
