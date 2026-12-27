@@ -6,8 +6,8 @@ Venn diagram. If the equations can be combined to count a group of 1 to 9 people
 exposed.
 
 A cell of 10 or more people can never be part of such a group, so it must cancel out completely.
-Large cells are therefore eliminated first. Only the equations left with small cells matter, and
-there are few of them.
+Large cells are therefore eliminated first. Small cells that always appear together are then
+treated as one, which often makes another large cell. Few equations are left to search.
 """
 
 from collections import Counter
@@ -91,46 +91,78 @@ class Equations:
         plain sum of rows. If the sums run past SEARCH_LIMIT, the answer is True, because a count that
         cannot be proved safe is not published exactly.
         """
-        rows = self._rows_that_could_combine()
+        rows, sizes = self._rows_that_could_combine()
         touching = {}
-        for index, (row, _) in enumerate(rows):
+        for index, row in enumerate(rows):
             for cell in row:
                 touching[cell] = touching.get(cell, 0) | 1 << index
-        # Each entry is a sum so far, the people it cannot lose, and the rows it may still add.
-        waiting = [(row, size, ~0 << index + 1) for index, (row, size) in enumerate(rows)]
+        # Each entry is a sum so far and the rows it may still add.
+        waiting = [(row, ~0 << index + 1) for index, row in enumerate(rows)]
         for _ in range(SEARCH_LIMIT):
             if not waiting:
                 return False
-            total, people, allowed = waiting.pop()
+            total, allowed = waiting.pop()
+            # People that no remaining row touches stay in the sum, so ten of them end this path.
+            if sum(sizes[cell] for cell in total if not touching[cell] & allowed) >= self.limit:
+                continue
             wrong = [cell for cell, value in total.items() if value != 1]
-            if not wrong and sum(self.sizes[cell] for cell in total) < self.limit:
+            if not wrong and sum(sizes[cell] for cell in total) < self.limit:
                 return True
             for index in _next_rows(wrong, total, touching, allowed):
                 allowed &= ~(1 << index)
-                row, size = rows[index]
-                if people + size < self.limit:
-                    waiting.append((_sum(total, row), people + size, allowed))
+                waiting.append((_add(dict(total), rows[index], 1), allowed))
         return bool(waiting)
 
     def _rows_that_could_combine(self):
-        """Return [(row without its zeros, people it always adds)], leaving out rows no small group can use.
+        """Return (rows without their zeros, cell sizes), leaving out rows no small group can use.
 
-        A cell that only one row touches keeps its value in every sum, so it must be a one, and its
-        people always count.
+        Cells with the same value in every row always end up with the same total, so they count as one
+        cell. When that makes a cell of 10 or more people, it must cancel out like any large cell. So
+        must a cell that only one row touches with a value other than one. Removing them makes more
+        cells alike, so this repeats until nothing changes.
         """
         rows = [{cell: value for cell, value in enumerate(row) if value}
                 for row, lead in zip(self.rows, self.leads) if self.sizes[lead] < self.limit]
+        sizes = self.sizes
         while True:
-            uses = Counter(cell for row in rows for cell in row)
-            kept = []
-            for row in rows:
-                own = [cell for cell in row if uses[cell] == 1]
-                people = sum(self.sizes[cell] for cell in own)
-                if people < self.limit and all(row[cell] == 1 for cell in own):
-                    kept.append((row, people))
-            if len(kept) == len(rows):
-                return kept
-            rows = [row for row, _ in kept]
+            rows, sizes, columns = _merge_equal_cells(rows, sizes)
+            must_cancel = [
+                cell for cell, column in enumerate(columns)
+                if sizes[cell] >= self.limit or len(column) == 1 and column[0][1] != 1
+            ]
+            if not must_cancel:
+                return rows, sizes
+            for cell in sorted(must_cancel, key=lambda cell: len(columns[cell])):
+                _cancel(rows, cell)
+
+
+def _merge_equal_cells(rows, sizes):
+    """Return (rows, sizes, columns) with one cell for each distinct column of [(row, value), ...]."""
+    columns = {}
+    for index, row in enumerate(rows):
+        for cell, value in row.items():
+            columns.setdefault(cell, []).append((index, value))
+    merged = Counter()
+    for cell, column in columns.items():
+        merged[tuple(column)] += sizes[cell]
+    rows = [{} for _ in rows]
+    for cell, column in enumerate(merged):
+        for index, value in column:
+            rows[index][cell] = value
+    return [row for row in rows if row], list(merged.values()), list(merged)
+
+
+def _cancel(rows, cell):
+    """Use the shortest row that has this cell to remove it from the others, then drop that row."""
+    using = [row for row in rows if cell in row]
+    if not using:
+        return
+    shortest = min(using, key=len)
+    rows[:] = [row for row in rows if row is not shortest]
+    inverse = pow(shortest[cell], -1, PRIME)
+    for row in using:
+        if row is not shortest:
+            _add(row, shortest, -row[cell] * inverse)
 
 
 def _next_rows(wrong, total, touching, allowed):
@@ -144,13 +176,15 @@ def _next_rows(wrong, total, touching, allowed):
     return [index for index in range(choices.bit_length()) if choices >> index & 1]
 
 
-def _sum(first, second):
-    total = dict(first)
-    for cell, value in second.items():
-        value = (total.pop(cell, 0) + value) % PRIME
+def _add(row, other, times):
+    """Add a multiple of one row to another, in place, keeping no zeros."""
+    for cell, value in other.items():
+        value = (row.get(cell, 0) + times * value) % PRIME
         if value:
-            total[cell] = value
-    return total
+            row[cell] = value
+        else:
+            row.pop(cell, None)
+    return row
 
 
 def _subtract(row, other, times):

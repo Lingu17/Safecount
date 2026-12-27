@@ -225,3 +225,25 @@ def test_a_search_that_is_too_long_counts_as_exposed(monkeypatch):
     equations = Equations(sum(cells), disclosure.MIN_COUNT).with_count(cells[2])
     monkeypatch.setattr("clinical.equations.SEARCH_LIMIT", 0)
     assert equations.expose_a_small_group()
+
+
+def test_cells_that_always_move_together_are_never_searched(monkeypatch):
+    """Two groups of 6 seen only as a pair are really one group of 12, so no search is needed to clear them."""
+    cells = _cells([6, 6, 15, 15])
+    a, b, c, d = range(4)
+    equations = Equations(sum(cells), disclosure.MIN_COUNT).with_count(sum(cells))
+    for members in ((a, c), (b, c)):
+        equations = equations.with_count(sum(cells[index] for index in members))
+    assert not _exposed_by_any_sum(equations)
+    monkeypatch.setattr("clinical.equations.SEARCH_LIMIT", 0)
+    assert not equations.expose_a_small_group()
+
+
+def test_an_unsafe_count_stays_refused_without_working_it_out_again(scripted, monkeypatch):
+    a, b = set(range(1, 121)), set(range(100, 196))
+    scripted.ask(a)
+    scripted.ask(b)
+    first = scripted.ask(a & b)
+    monkeypatch.setattr(Equations, "with_count", None)
+    assert scripted.ask(a & b) == first
+    assert first["outcome"] == "refused"

@@ -58,6 +58,8 @@ class Gate:
         self._everyone = _pack(everyone(dataset))
         rows = self._ledger.execute("SELECT cohort FROM release")
         self._released = {self._everyone}
+        # A count that is unsafe now stays unsafe, because later answers only add to what is known.
+        self._unsafe = set()
         self._equations = Equations(self._everyone, MIN_COUNT).with_count(self._everyone)
         for (packed,) in rows:
             cohort = int.from_bytes(packed, "big")
@@ -103,8 +105,11 @@ class Gate:
         about = self._approximate(cohort)
         if about is not None:
             return ROUNDED, about, MESSAGES[ROUNDED]
+        if cohort in self._unsafe:
+            return REFUSED, None, COMBINED
         after = self._equations.with_count(cohort)
         if after.expose_a_small_group():
+            self._unsafe.add(cohort)
             return REFUSED, None, COMBINED
         self._equations = after
         self._remember(cohort, size)

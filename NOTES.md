@@ -20,8 +20,8 @@ The one-page version is [DESIGN.md](DESIGN.md).
 - Answers slow down while a dataset is being built: about 100 ms, and up to 1.4 seconds.
 - Erasing deletes files normally. It does not overwrite the disk.
 - The attack suite runs only from the command line, because uploaded files are erased.
-- The gate searches every sum of its equations that could describe a small group. If the search runs too long, it withholds the answer instead of taking a risk. The first 50 test questions were unaffected. In a run of 120 mixed questions, none of the first 60 was withheld for this reason, and 28 of the next 60 were. Building the dataset again starts a new memory.
-- The check slows as questions build up: about 20 ms each for the first 60 mixed questions, and about 0.4 seconds each for the next 60.
+- The gate searches every sum of its equations that could describe a small group. If the search ran too long, it would withhold the answer instead of taking a risk. In four runs of 120 mixed questions, 1 answer was withheld because of earlier answers. Building the dataset again starts a new memory.
+- The check slows as questions build up: over four runs, about 30 ms each for the first 60 mixed questions, and about 0.4 seconds each for the next 60. The slowest took 4.5 seconds.
 - An approximate answer admits that a close earlier cohort exists, and an unchanged exact answer admits that an added condition removed nobody.
 - A surname without digits is caught only next to a first name, since "Brown" is also a colour in the results.
 - Shifted dates cannot answer seasonal questions.
@@ -39,6 +39,7 @@ The one-page version is [DESIGN.md](DESIGN.md).
 - The page left an old answer visible after the question was edited. Editing now clears it.
 - The first privacy gate compared only pairs of counts, so three overlapping counts could reveal a small group. The equation check was added, with a separately written solver testing it.
 - The equation check itself still missed groups that appeared only after adding several equations. An automated review pointed this out, and trying every sum on small random cases found 91 leaks in 4,000 sequences. The search now finds all of them.
+- That search often ran out of steps, so it withheld 102 of 480 mixed questions that were safe. Cells that always appear together are now treated as one, which removes nearly all of the searching. On 446,000 random cases the new and old searches agreed every time, and 916 small groups hidden in real answers were all caught.
 - Rounded counts could still give a small group away. In 40 of 1,800 tested pairs the rounded number fitted only one size. Approximate counts now depend only on earlier answers, and the same test finds none.
 - The server failed on a drug name with a broken character, set no size limit on questions, and offered a documentation page that loads scripts from another website. All three were found by attacking it, and fixed.
 - One idea for finding repeated rows faster missed 58 of the 1,249 repeats. It was measured and dropped.

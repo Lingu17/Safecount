@@ -23,7 +23,7 @@ Dates become calendar days as written, and brand names become ingredients. Each 
 
 **Our own feature.** That memory, and the 25 bad inputs and attacks we run on ourselves. The idea came from Denning's 1979 "tracker" attack and OpenSAFELY's rules on subtracting published counts.
 
-**Limits.** No logins, so it answers only on the same computer. After about 60 varied questions, more counts are withheld. An exact answer that stays the same shows that an added condition removed nobody. A surname alone in free text is not caught. Shifted dates cannot answer seasonal questions.
+**Limits.** No logins, so it answers only on the same computer. After about 60 varied questions, a check can take a few seconds. An exact answer that stays the same shows that an added condition removed nobody. A surname alone in free text is not caught. Shifted dates cannot answer seasonal questions.
 
 **Left out, and why.** Random noise makes right answers look wrong. An AI chat box adds wrong answers and a new way in. Full OMOP conversion and Docker add parts that can break, and no better answer.
 

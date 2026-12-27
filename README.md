@@ -29,7 +29,7 @@
     <td align="center"><h3>1,889,780</h3>rows compared with<br>the raw files, 0 wrong</td>
     <td align="center"><h3>31,000</h3>random questions,<br>0 different answers</td>
     <td align="center"><h3>25 of 25</h3>bad inputs and<br>attacks handled</td>
-    <td align="center"><h3>246</h3>automated<br>tests passing</td>
+    <td align="center"><h3>248</h3>automated<br>tests passing</td>
   </tr>
 </table>
 
@@ -80,7 +80,7 @@ Every number here was measured on the supplied data. Each has a command, so you 
 | Other questions are right too | **31,000** random questions over all 117 numeric lab tests, 0 different | `python tools/audit.py --data <folder> --questions 10000` |
 | No identity got out | **458,000** stored values searched, 0 found | `python -m clinical run --data <folder>` |
 | It survives bad data and hostile questions | **25 of 25** handled | `python -m clinical stress --data <folder>` |
-| The code does what it says | **246** tests passing | `python -m pytest` |
+| The code does what it says | **248** tests passing | `python -m pytest` |
 
 ## Architecture
 
@@ -149,6 +149,8 @@ Every removed row is in `output/rejected_rows.csv` with its reason.
 |---|---:|---:|
 | Working back from a rounded count to a small group | 40 of 1,800 | **0** |
 | Adding up several answers to expose a small group | 91 of 4,000 | **0** |
+
+**Safe should not mean silent.** An earlier version withheld 102 of 480 mixed questions only because it could not finish checking them. A better method finishes, and now withholds 1.
 
 <details>
 <summary><b>All 25 bad inputs and attacks</b></summary>
@@ -262,8 +264,8 @@ Measured on a Windows 11 laptop with Python 3.14.
 |---|---|
 | Full run on 1,891,032 rows | 47 seconds, or up to 75 with other work running |
 | Finding the patients for the main question | 4 ms |
-| Privacy check, first 60 questions | about 20 ms each |
-| Privacy check, next 60 questions | about 0.4 seconds each |
+| Privacy check, first 60 questions | about 30 ms each |
+| Privacy check, next 60 questions | about 0.4 seconds each, 4.5 seconds at worst |
 
 ## Run the tests
 
@@ -286,7 +288,7 @@ Skip the second line if Microsoft Edge is installed.
 ## Limits, stated plainly
 
 - There are no logins, so the app answers only on the same computer. It is for research counts, not patient care.
-- The more questions you ask, the more counts are approximated or withheld. Running the pipeline again starts a new memory.
+- A question very close to an earlier one gets an approximate count. After about 60 varied questions, checks take longer. Running the pipeline again starts a new memory.
 - `secrets/pseudonym.key` is created on the first run and keeps made-up IDs stable. Never share it or commit it.
 
 ## More
