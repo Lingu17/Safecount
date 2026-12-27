@@ -39,7 +39,7 @@ function searchList(label, options, current, choose, caption = () => "") {
     list.replaceChildren(...shown.map(([code, name], i) => el("li", {
       role: "option", id: `option-${i}`, "aria-selected": String(code === current), on: { click: () => pick(code) },
     }, el("span", {}, name), caption(code) ? el("small", {}, caption(code)) : null)));
-    if (!shown.length) list.append(el("li", { class: "none" }, "Nothing matches. Names held by fewer than 10 patients are not listed."));
+    if (!shown.length) list.append(el("li", { class: "none" }, "Nothing matches. Names held by very few patients are not listed."));
     mark(shown.findIndex(([code]) => code === current));
   };
   const move = (event) => {

@@ -6,9 +6,12 @@ from dataclasses import asdict, dataclass, field
 
 from .errors import QuestionError
 
-KINDS = ("diagnosis", "drug", "lab", "sex")
+# Facts about the person, which have no date. Each is a column of the patient table.
+PATIENT_FIELDS = ("sex",)
+KINDS = ("diagnosis", "drug", "lab", *PATIENT_FIELDS)
 COMPARISONS = {">": ">", ">=": ">=", "<": "<", "<=": "<=", "=": "="}
-TIMES = ("any", "before", "after")
+# How an event date must compare with the start date.
+TIMES = {"any": None, "before": "<", "after": ">"}
 MAX_CRITERIA = 8
 MAX_TEXT = 80
 
@@ -86,9 +89,9 @@ def _criterion(data, has_start):
     _object(data, ("kind", "name", "compare", "value", "when", "exclude"), "criterion")
     kind, when, exclude = data.get("kind"), data.get("when", "any"), data.get("exclude", False)
     _require(kind in KINDS, f"criterion kind must be one of {', '.join(KINDS)}")
-    _require(when in TIMES, "when must be any, before or after")
+    _require(when in TIMES, f"when must be one of {', '.join(TIMES)}")
     _require(when == "any" or has_start, "before and after need a start event")
-    _require(when == "any" or kind != "sex", "sex has no date, so when must be any")
+    _require(when == "any" or kind not in PATIENT_FIELDS, f"{kind} has no date, so when must be any")
     _require(isinstance(exclude, bool), "exclude must be true or false")
     name = _name(data.get("name"), "criterion")
     if kind == "drug":

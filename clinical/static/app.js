@@ -105,6 +105,7 @@ function showSafety({ leak_scan: { values_checked: checked, found }, attacks }) 
 }
 
 function showTrust({ patients, files, leak_scan, min_count: least }) {
+  find("least").textContent = least;
   const rows = Object.values(files).reduce((sum, total) => sum + total.read, 0);
   const short = rows < 1e6 ? number(rows) : `${(rows / 1e6).toFixed(2)}M`;
   find("trust").replaceChildren(...[[`${number(patients)} patients`], [`${short} rows`], [`${leak_scan.found} leaks found`, leak_scan.found ? "bad" : "good"],

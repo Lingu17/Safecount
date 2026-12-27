@@ -10,6 +10,7 @@ from . import __version__
 from .cohort import everyone, funnel, groups
 from .equations import Equations
 
+# The smallest group that may be counted. Every check, message and page reads it from here.
 MIN_COUNT = 10
 ROUND_TO = 10
 
@@ -18,10 +19,10 @@ BROKEN_DOWN = "broken down"
 
 MESSAGES = {
     ANSWERED: None,
-    ROUNDED: "Approximate, because the exact count and an earlier answer would together describe fewer than 10 people.",
-    REFUSED: "Fewer than 10 patients match, so no count is given.",
+    ROUNDED: f"Approximate, because the exact count and an earlier answer would together describe fewer than {MIN_COUNT} people.",
+    REFUSED: f"Fewer than {MIN_COUNT} patients match, so no count is given.",
 }
-COMBINED = "Combined with earlier answers, any number here could describe fewer than 10 people, so none is given."
+COMBINED = f"Combined with earlier answers, any number here could describe fewer than {MIN_COUNT} people, so none is given."
 
 _LEDGER = """
 CREATE TABLE IF NOT EXISTS release (cohort BLOB PRIMARY KEY, size INTEGER NOT NULL) WITHOUT ROWID;

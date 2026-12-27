@@ -109,11 +109,11 @@ def scan_database(connection, identities):
 
 
 def scan_file(path, identities):
-    """Check every line of a text output. Return (lines checked, findings)."""
-    checked, findings = 0, []
+    """Check every line of a text output and return the findings."""
+    findings = []
     with open(path, encoding="utf-8") as lines:
-        for checked, line in enumerate(lines, 1):
+        for number, line in enumerate(lines, 1):
             kind = identities.find(line)
             if kind:
-                findings.append(f"{Path(path).name} line {checked}: {kind}")
-    return checked, findings
+                findings.append(f"{Path(path).name} line {number}: {kind}")
+    return findings

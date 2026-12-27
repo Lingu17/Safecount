@@ -95,10 +95,7 @@ def _serve(options):
 
 
 def main():
-    arguments = sys.argv[1:]
-    if arguments and arguments[0].startswith("--") and arguments[0] != "--help":
-        arguments.insert(0, "run")
-    options = _parser().parse_args(arguments)
+    options = _parser().parse_args()
     try:
         return {"run": _run, "ask": _ask, "stress": _stress, "serve": _serve}[options.command](options)
     except ClinicalError as err:

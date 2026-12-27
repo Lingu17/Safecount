@@ -4,7 +4,7 @@ import sqlite3
 from pathlib import Path
 
 from .errors import QuestionError
-from .question import COMPARISONS
+from .question import COMPARISONS, PATIENT_FIELDS, TIMES
 
 # Event tables: (table, date column, how a name selects rows)
 _EVENTS = {
@@ -13,7 +13,6 @@ _EVENTS = {
     "lab": ("lab", "taken_date", "event.code = :name"),
 }
 AGE_BANDS = (("Under 18", 0, 17), ("18 to 39", 18, 39), ("40 to 64", 40, 64), ("65 and over", 65, 90))
-_TIMING = {"before": "<", "after": ">"}
 
 
 def open_read_only(path):
@@ -38,15 +37,15 @@ def _started(connection, start, low=None, high=None):
 
 
 def _matching(connection, criterion, start):
-    if criterion.kind == "sex":
-        return _pids(connection, "SELECT pid FROM patient WHERE sex = :name", {"name": criterion.name})
+    if criterion.kind in PATIENT_FIELDS:
+        return _pids(connection, f"SELECT pid FROM patient WHERE {criterion.kind} = :name", {"name": criterion.name})
     table, day, selects = _EVENTS[criterion.kind]
     sql = f"SELECT DISTINCT event.pid FROM {table} AS event"
     parameters = {"name": criterion.name}
     if criterion.when != "any":
         sql += (
             " JOIN first_event AS start ON start.pid = event.pid"
-            f" AND start.kind = :start_kind AND start.name = :start_name AND event.{day} {_TIMING[criterion.when]} start.first_date"
+            f" AND start.kind = :start_kind AND start.name = :start_name AND event.{day} {TIMES[criterion.when]} start.first_date"
         )
         parameters |= {"start_kind": start.kind, "start_name": start.name}
     sql += f" WHERE {selects}"

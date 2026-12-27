@@ -2,6 +2,8 @@
 
 from typing import NamedTuple
 
+from .disclosure import MIN_COUNT
+
 
 class Rule(NamedTuple):
     action: str
@@ -33,5 +35,5 @@ RULES = {
     "overlapping_prescription": Rule(KEEP, "Same drug started at the same moment", "Stop dates or visits differ, so these are separate supplies."),
     "conflicting_result": Rule(KEEP, "Different numbers for one test at one moment", "Neither can be proved wrong, so both stay."),
     "after_death": Rule(KEEP, "Dated after the patient died", "Death certificates are written later; the rest is left visible."),
-    "rare_group_merged": Rule(REPAIR, "Race group under 10 people merged into other", "A tiny group can single someone out."),
+    "rare_group_merged": Rule(REPAIR, f"Race group under {MIN_COUNT} people merged into other", "A tiny group can single someone out."),
 }

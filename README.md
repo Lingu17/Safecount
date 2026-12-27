@@ -95,6 +95,7 @@ An original name is never written to the database, not even for a moment. If the
 
 | File | Job |
 |---|---|
+| `folder.py` | Checks that a folder or an upload really has the four files |
 | `ingest.py` | Reads the four files and applies the rules |
 | `normalize.py`, `reference.py` | Dates, ages, drug names, units |
 | `rules.py` | Every cleaning rule and its reason |

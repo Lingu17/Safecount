@@ -12,7 +12,8 @@ from pathlib import Path
 from .cohort import open_read_only
 from .disclosure import MIN_COUNT, Gate
 from .errors import ClinicalError, LeakError
-from .ingest import Loader, check_folder
+from .folder import check_folder
+from .ingest import Loader
 from .privacy import Pseudonymizer, load_or_create_key, scan_database, scan_file
 from .question import RESEARCH_QUESTION, parse_question
 from .rawcheck import raw_answer
@@ -23,7 +24,6 @@ ATTACKS, ACCURACY = "attack_report.json", "accuracy_report.json"
 
 def build(folder, output, key_file):
     """Build and publish the dataset with the key that keeps made-up IDs stable between runs."""
-    check_folder(folder)
     return build_private(folder, output, Pseudonymizer(load_or_create_key(key_file)))
 
 
@@ -50,7 +50,7 @@ def _write_drafts(folder, drafts, pseudonymizer, progress):
     started = time.perf_counter()
     connection = sqlite3.connect(drafts[DATASET])
     try:
-        loader = Loader(folder, connection, pseudonymizer, progress=progress)
+        loader = Loader(folder, connection, pseudonymizer, progress)
         loader.run()
         loaded = time.perf_counter()
         progress("leak_check")
@@ -68,7 +68,7 @@ def _write_drafts(folder, drafts, pseudonymizer, progress):
     }
     drafts[REPORT].write_text(json.dumps(report, indent=2), encoding="utf-8")
     for name in (REJECTED, REPORT):
-        findings += scan_file(drafts[name], loader.identities)[1]
+        findings += scan_file(drafts[name], loader.identities)
     if findings:
         raise LeakError(f"{len(findings)} original identifiers reached the output, nothing was published: {findings[:5]}")
     return report

@@ -21,3 +21,4 @@
 - 2026-12-27: Logo is an S drawn as a stethoscope, over the earlier tally of people. It says medicine at a glance and stays readable in a browser tab.
 - 2026-12-27: Approximate counts come from earlier answers, over rounding the real size, which could reveal a group exactly. Counts solvable only by combining answers are withheld, over showing a rounded number.
 - 2026-12-27: The row-by-row check builds its own copy with a throwaway key, over reading the real key, so checking the data never needs the secret.
+- 2026-12-27: The smallest group size has one home in `disclosure.py`, over a separate copy in each module, so changing it is one edit.

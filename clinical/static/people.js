@@ -16,7 +16,7 @@ function path(places, columns, kind) {
 }
 
 // Spread the chosen figures through the crowd in a fixed order. Which figure is which means nothing.
-export function shuffled(total) {
+function shuffled(total) {
   const places = Array.from({ length: total }, (_, i) => i);
   let seed = 7;
   for (let i = total - 1; i > 0; i -= 1) {

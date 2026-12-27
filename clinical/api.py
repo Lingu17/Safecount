@@ -13,8 +13,9 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from . import __version__
 from .cohort import explain
 from .errors import ClinicalError, DatasetNotFound
+from .folder import check_headers
 from .question import parse_question
-from .workspaces import DEFAULT, Workspaces, check_headers
+from .workspaces import DEFAULT, Workspaces
 
 MAX_BODY = 1024**2
 STATIC = Path(__file__).parent / "static"

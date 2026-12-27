@@ -1,7 +1,7 @@
 /* Light paper, dark ink, and one red for what matters. Plaster pink is only ever something hidden. */
 :root {
   --ink: #1f1614; --soft: #5f5350; --line: #dcd6d3; --gauze: #f8f6f5; --white: #ffffff;
-  --brand: #9c1f1c; --brand-deep: #7f1613; --brand-mid: #b5473d; --hover: #eee8e5; --figure: #ddd4cf;
+  --brand: #9c1f1c; --brand-deep: #7f1613; --brand-mid: #b5473d; --figure: #ddd4cf;
   --plaster: #f4b8a2; --plaster-pad: #fbdfd3; --plaster-ink: #4a1a0f; --bad: #c2121f;
   --display: Candara, Optima, "Gill Sans Nova", "Gill Sans", "Segoe UI", sans-serif;
   --text: "Segoe UI Variable Text", "Segoe UI", -apple-system, "Helvetica Neue", sans-serif;

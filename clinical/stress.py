@@ -7,8 +7,9 @@ import tempfile
 from pathlib import Path
 
 from .cohort import open_read_only
+from .disclosure import MIN_COUNT
 from .errors import QuestionError
-from .ingest import COLUMNS, check_folder
+from .folder import COLUMNS, check_folder
 from .pipeline import DATASET, REJECTED, ask, build
 from .question import MAX_CRITERIA, RESEARCH_QUESTION, parse_question
 
@@ -99,10 +100,10 @@ def _row_results(output, planted):
 
 
 def _exposed(first, second):
-    """Return True when two exact counts differ by 1 to 9, which would describe a small group."""
+    """Return True when two exact counts are so close that subtracting them describes a small group."""
     if "answered" != first["outcome"] or "answered" != second["outcome"]:
         return False
-    return 0 < abs(first["count"] - second["count"]) < 10
+    return 0 < abs(first["count"] - second["count"]) < MIN_COUNT
 
 
 def _said(answer):

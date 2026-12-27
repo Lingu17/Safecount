@@ -16,7 +16,7 @@ from pathlib import Path
 from .cohort import funnel, open_read_only
 from .disclosure import MIN_COUNT
 from .errors import ClinicalError, DatasetNotFound, UploadError
-from .ingest import COLUMNS
+from .folder import FILES, LONGEST_HEADER, check_headers, header_problem
 from .pipeline import ACCURACY, ATTACKS, DATASET, LEDGER, REPORT, build_private, read_report
 from .privacy import Pseudonymizer
 from .question import RESEARCH_QUESTION, parse_question
@@ -24,9 +24,7 @@ from .rawcheck import raw_answer
 from .served import ServedDataset
 
 DEFAULT = "default"
-FILES = {f"{name}.csv": name for name in COLUMNS}
 LONGEST_NAME = 60
-LONGEST_HEADER = 64 * 1024
 MAX_FILE_BYTES = 1024**3
 ABANDONED_AFTER = 15 * 60
 
@@ -36,33 +34,6 @@ log = logging.getLogger(__name__)
 
 class Cancelled(Exception):
     """The dataset was deleted, or the server stopped, while it was being built."""
-
-
-def header_problem(filename, line):
-    """Explain why a file's first line is wrong for that file name, or return None."""
-    name = FILES.get(filename)
-    if name is None:
-        return f"Not one of the four expected files: {', '.join(FILES)}."
-    header = next(csv.reader([line.lstrip("\ufeff")]), [])
-    complete = [other for other, columns in COLUMNS.items() if set(columns) <= set(header)]
-    # Every conditions column also exists in medications, so the fullest match decides.
-    likeliest = max(complete, key=lambda other: len(COLUMNS[other]), default=None)
-    if likeliest == name:
-        return None
-    if likeliest:
-        return f"This looks like {likeliest}.csv, not {filename}."
-    missing = [column for column in COLUMNS[name] if column not in header]
-    if len(missing) == len(COLUMNS[name]):
-        return f"None of the expected columns were found. The first line should contain {', '.join(COLUMNS[name])}."
-    return f"Missing column{'s' if len(missing) > 1 else ''}: {', '.join(missing)}."
-
-
-def check_headers(headers):
-    """Check the first line of each file. Return {file name: problem} for the files that cannot be used."""
-    if not isinstance(headers, dict) or not all(isinstance(line, str) for line in headers.values()):
-        raise UploadError("headers must map each file name to its first line")
-    found = {filename: header_problem(filename, line[:LONGEST_HEADER]) for filename, line in headers.items()}
-    return {filename: problem for filename, problem in found.items() if problem}
 
 
 def _same_answer_as_raw(folder, database):
