@@ -5,6 +5,17 @@ export const HAS = {
   diagnosis: ["with", "without"], drug: ["prescribed", "never prescribed"], lab: ["with", "without"], sex: ["who are", "who are not"],
 };
 
+// The notation and code systems printed on the band and in the lists.
+const SYMBOLS = { ">": ">", ">=": "≥", "<": "<", "<=": "≤", "=": "=" };
+const SYSTEMS = { diagnosis: "SNOMED", lab: "LOINC" };
+
+// Published cut-offs for common tests: ADA for HbA1c, WHO for body mass index, ACC/AHA for blood pressure.
+export const THRESHOLDS = {
+  "4548-4": [[5.7, "Prediabetes"], [6.5, "Diabetes"]],
+  "39156-5": [[25, "Overweight"], [30, "Obesity"]],
+  "8480-6": [[130, "Stage 1 hypertension"], [140, "Stage 2 hypertension"]],
+};
+
 const plain = (name) => name.replace(/ \((disorder|finding|situation|procedure)\)$/, "");
 
 export class Words {
@@ -23,6 +34,11 @@ export class Words {
 
   knows({ start, criteria = [] }) {
     return [start, ...criteria].every((part) => !part || this.options[part.kind].some(([code]) => code === part.name));
+  }
+
+  // Drugs are grouped by ingredient, so they have a name and no code.
+  code(kind, code) {
+    return SYSTEMS[kind] ? `${SYSTEMS[kind]} ${code}` : "";
   }
 
   name(kind, code) {
@@ -57,14 +73,17 @@ export class Words {
     const { start, criteria } = question;
     if (key === "start") {
       if (!start) return ["Group", "Everyone"];
-      return [start.kind === "drug" ? "Started" : "First diagnosed with", this.name(start.kind, start.name)];
+      const drug = start.kind === "drug";
+      return [drug ? "Index drug" : "Index diagnosis", this.name(start.kind, start.name), drug ? "first prescription" : this.code(start.kind, start.name)];
     }
-    if (key === "age") return [start.kind === "drug" ? "Age at start" : "Age at diagnosis", this.age(start).replace(/^(aged|at) /, "")];
-    const { kind, name, when, exclude } = criteria[key];
+    if (key === "age") return ["Age at index", this.age(start).replace(/^(aged|at) /, "")];
+    const { kind, name, compare, value, when, exclude } = criteria[key];
     const label = { diagnosis: ["Diagnosis", "Without diagnosis"], drug: ["Prescribed", "Never prescribed"], lab: ["Lab result", "Without lab result"],
       sex: ["Sex", "Sex is not"] }[kind][exclude ? 1 : 0];
-    const value = this.criterion({ ...criteria[key], when: null }, start).slice(HAS[kind][exclude ? 1 : 0].length + 1);
-    return [label, kind === "sex" ? this.name(kind, name) : value, this.timing(when, start)];
+    const unit = this.units[name] ?? "";
+    const measure = kind === "lab" ? ` ${SYMBOLS[compare]} ${value ?? "…"}${unit === "%" ? "" : " "}${unit}`.trimEnd() : "";
+    const timing = start && when && when !== "any" ? `${when} index` : "";
+    return [label, this.name(kind, name) + measure, [this.code(kind, name), timing].filter(Boolean).join(", ")];
   }
 
   step(question, applied) {

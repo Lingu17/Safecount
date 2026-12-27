@@ -9,11 +9,11 @@ const about = (outcome, count) => (outcome === "rounded" ? `≈ ${number(count)}
 
 function bars(rows) {
   const widest = Math.max(1, ...rows.map((row) => row.count ?? 0));
-  return el("ol", { class: "bars" }, ...rows.map(({ label, count, outcome }) => {
+  return el("ol", { class: "bars" }, ...rows.map(({ label, count, outcome, note }) => {
     const fill = el("i");
     fill.style.width = `${((count ?? 0) / widest) * 100}%`;
     const value = count == null ? pill("withheld", "held") : el("b", {}, about(outcome, count));
-    return el("li", {}, el("div", {}, el("span", {}, label), value), el("div", { class: "track", "aria-hidden": "true" }, fill));
+    return el("li", {}, el("div", {}, el("span", {}, label, note ? el("small", {}, note) : null), value), el("div", { class: "track", "aria-hidden": "true" }, fill));
   }));
 }
 
@@ -62,6 +62,34 @@ function actions(context, headline, summary) {
     button("Download cohort receipt", () => cohortReceipt(context).then((facts) => download(`receipt-${result.receipt.id}.json`, facts), fail)));
 }
 
+// How many each condition ruled out, as in a trial flow diagram. Only plain subtraction of two exact counts on the page.
+function withExclusions(steps, outcome) {
+  return steps.map((step, i) => {
+    const before = steps[i - 1]?.count;
+    const exact = before != null && step.count != null && outcome === "answered";
+    const out = exact ? before - step.count : 0;
+    return { ...step, note: out >= 10 ? `${number(out)} excluded` : null };
+  });
+}
+
+// Wilson score interval, which stays inside 0 to 100% for small and large shares.
+function interval(part, whole) {
+  const z = 1.959964;
+  const share = part / whole;
+  const middle = share + z ** 2 / (2 * whole);
+  const spread = z * Math.sqrt((share * (1 - share)) / whole + z ** 2 / (4 * whole ** 2));
+  return [middle - spread, middle + spread].map((edge) => edge / (1 + z ** 2 / whole));
+}
+
+function rate({ question, words }, steps, count, outcome) {
+  const whole = steps[0].count;
+  if (outcome !== "answered" || !question.start || steps.length < 2 || !whole) return null;
+  const percent = (share) => `${(share * 100).toFixed(1)}%`;
+  const [low, high] = interval(count, whole);
+  return el("p", { class: "rate" }, el("b", {}, percent(count / whole)), ` of the ${number(whole)} who ${question.start.kind === "drug" ? "" : "were "}${words.start(question.start)}`,
+    el("br"), `95% CI ${percent(low)} to ${percent(high)}`);
+}
+
 // The people still matching, inside the largest group the question started from.
 function people(steps, count, outcome, buttons) {
   const total = Math.max(...steps.map((step) => step.count ?? 0), count);
@@ -70,6 +98,27 @@ function people(steps, count, outcome, buttons) {
   const caption = `Each figure is ${about}${unit === 1 ? "one patient" : `${number(unit)} patients`}. The red ones match the whole question.`;
   return el("div", { class: "crowd-strip" }, crowd(total, count, COLUMNS.matches ? 30 : 108, unit),
     el("div", { class: "strip-foot" }, el("p", {}, caption), buttons));
+}
+
+// A withheld answer offers every condition for removal. The list never hints at which one made the group small.
+function escape({ question, words, open }) {
+  const without = (change) => { const wider = structuredClone(question); change(wider); return wider; };
+  const { start, criteria } = question;
+  const options = criteria.map((_, i) => [words.step(question, i), "Leave out", without((wider) => wider.criteria.splice(i, 1))]);
+  if (start && (start.min_age ?? start.max_age) != null) {
+    options.unshift([words.step(question, "age"), "Any age", without((wider) => { delete wider.start.min_age; delete wider.start.max_age; })]);
+  }
+  return el("div", {},
+    el("p", { class: "empty" }, "The steps are hidden too, because they could reveal the count. ",
+      options.length ? "To get a number, ask about a wider group:" : "To get a number, choose a broader starting point."),
+    el("ul", { class: "escape" }, ...options.map(([label, action, wider]) => el("li", {},
+      el("button", { type: "button", "data-action": action, "aria-label": `${action}: ${label}`, on: { click: () => open(wider) } }, label)))));
+}
+
+function covered({ dataset }) {
+  const { patients } = dataset.overview;
+  return el("div", { class: "crowd-strip" }, crowd(patients, 0, COLUMNS.matches ? 30 : 108, unitFor(patients)),
+    el("p", {}, `All ${number(patients)} patients in the dataset. The matching group is too small to point at.`));
 }
 
 export function drawAnswer(target, context) {
@@ -81,13 +130,14 @@ export function drawAnswer(target, context) {
   const steps = [...result.steps.filter((step) => step.applied !== "everyone"), { applied: last, count, outcome }];
   const buttons = actions(context, headline, summary);
   const path = outcome === "refused"
-    ? el("p", { class: "empty" }, "The steps are hidden too, because they could reveal the count. Try a wider value or remove a condition.")
-    : bars(steps.map((step) => ({ ...step, label: words.step(question, step.applied) })));
+    ? escape(context)
+    : bars(withExclusions(steps, outcome).map((step) => ({ ...step, label: words.step(question, step.applied) })));
   target.replaceChildren(
     el("div", { class: "result" },
       el("div", { class: `total ${outcome}` }, el("h2", {}, "Patients"), el("strong", {}, headline), el("p", {}, summary),
-        el("code", { class: "chip", title: "Identifies this question, dataset and code version" }, receipt.id)),
-      el("div", { class: "steps" }, el("h2", {}, "How the count was reached"), path),
+        rate(context, steps, count, outcome),
+        el("p", { class: "receipt", title: "Identifies this question, dataset and code version" }, "Receipt ", el("code", {}, receipt.id))),
+      el("div", { class: "steps" }, el("h2", {}, "Cohort selection"), path),
       outcome === "refused" ? buttons : null),
-    ...(outcome === "refused" ? [] : [people(steps, count, outcome, buttons), breakdown(context)]));
+    ...(outcome === "refused" ? [covered(context)] : [people(steps, count, outcome, buttons), breakdown(context)]));
 }

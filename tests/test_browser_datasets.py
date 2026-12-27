@@ -83,6 +83,50 @@ def test_desktop_sizes_fit_without_scrolling(site, page, width, height):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight")
 
 
+def test_a_withheld_answer_offers_wider_questions(site, page):
+    page.goto(site[0])
+    page.locator("#sentence").get_by_role("button", name="with HbA1c above 5.7").click()
+    page.get_by_label("Value").fill("99")
+    page.get_by_role("button", name="Done").click()
+    page.get_by_role("button", name="Count patients").click()
+    playwright.expect(page.locator(".total strong")).to_have_text("Withheld")
+    playwright.expect(page.locator(".rate")).to_have_count(0)
+    playwright.expect(page.locator(".escape button")).to_have_count(3)
+    assert page.locator(".crowd-strip .chosen-people").get_attribute("d") == ""
+    page.get_by_role("button", name="Leave out: With HbA1c").click()
+    playwright.expect(page.locator("#sentence")).not_to_contain_text("HbA1c")
+    assert page.problems == []
+
+
+def test_clinical_codes_cutoffs_and_rate(site, page):
+    page.goto(site[0])
+    band = page.locator("#sentence")
+    playwright.expect(band.locator(".print").nth(3)).to_contain_text("HbA1c > 5.7%")
+    playwright.expect(band.locator(".print").nth(3)).to_contain_text("LOINC 4548-4, after index")
+    page.get_by_role("button", name="Count patients").click()
+    page.locator(".total strong").wait_for()
+    counts = [int(text.replace(",", "")) for text in page.locator(".steps .bars b").all_inner_texts()]
+    playwright.expect(page.locator(".rate b")).to_have_text(f"{100 * counts[-1] / counts[0]:.1f}%")
+    band.get_by_role("button", name="with HbA1c above 5.7").click()
+    page.get_by_role("button", name="Diabetes ≥ 6.5", exact=True).click()
+    playwright.expect(page.get_by_label("Value")).to_have_value("6.5")
+    playwright.expect(band.locator(".print").nth(3)).to_contain_text("HbA1c ≥ 6.5%")
+    assert page.problems == []
+
+
+@pytest.mark.parametrize("motion, moves", [("no-preference", True), ("reduce", False)])
+def test_home_model_is_drawn_and_respects_reduced_motion(site, page, motion, moves):
+    page.emulate_media(reduced_motion=motion)
+    page.goto(site[0] + "/home")
+    picture = "document.getElementById('molecule').toDataURL()"
+    page.wait_for_function("""() => { const c = document.getElementById('molecule');
+        return c.width && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((value) => value) }""")
+    before = page.evaluate(picture)
+    page.wait_for_timeout(300)
+    assert (page.evaluate(picture) != before) == moves
+    assert page.problems == []
+
+
 @pytest.mark.parametrize("width", [360, 984, 1280])
 def test_start_page_offers_questions_and_the_band_shows_them(site, page, width):
     page.set_viewport_size({"width": width, "height": 800})

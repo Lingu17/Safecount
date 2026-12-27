@@ -16,3 +16,5 @@
 - 2026-12-27: Eliminate large cells first in the equation solver, over searching every equation. The search then has few equations left to combine.
 - 2026-12-27: Home page at /home over replacing the app at /. Existing links and tests keep working.
 - 2026-12-27: Stop the server after 3 seconds even if a browser connection is still open, over waiting for it. An abandoned tab could block shutdown forever.
+- 2026-12-27: Show percentages, confidence intervals and exclusions only between two exact counts already on the page. They add nothing a reader could not work out, so the disclosure gate still covers them.
+- 2026-12-27: Draw the metformin model on a plain canvas over adding a 3D library. There is no dependency to pin and it respects reduced motion.

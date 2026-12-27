@@ -1,3 +1,4 @@
+import { showMolecule } from "./molecule.js";
 import { crowd } from "./people.js";
 
 const STARTED = 215;
@@ -30,3 +31,4 @@ for (const bar of document.querySelectorAll(".bar")) bar.style.width = `${bar.da
 find("nine").append(crowd(9, 9, 12));
 find("twelve").append(crowd(12, 12, 12));
 draw();
+showMolecule(find("molecule"));

@@ -55,7 +55,7 @@ Measured on a Windows 11 laptop with Python 3.14.
 | Full dataset uploaded in the browser (341 MB) | ready in 43 seconds, same answer |
 | Privacy check | about 15 ms over the first 50 questions, about 150 ms by the 200th |
 | Attacks handled | 16 of 16 |
-| Automated tests | 198 passing |
+| Automated tests | 202 passing |
 
 ## How it fits together
 

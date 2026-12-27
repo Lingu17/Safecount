@@ -1,7 +1,7 @@
 // The question as a patient wristband. Each printed field opens a small editor below it.
 // The whole sentence stays in the page as hidden text, so screen readers hear a question and not a form.
 import { el } from "./dom.js";
-import { COMPARE, HAS, KINDS } from "./words.js";
+import { COMPARE, HAS, KINDS, THRESHOLDS } from "./words.js";
 
 const FIRST = { diagnosis: "44054006", lab: "4548-4", drug: "metformin", sex: "F" };
 
@@ -16,7 +16,7 @@ export function choices(label, options, current, change) {
   return el("div", { class: "choices", role: "group", "aria-label": label }, ...buttons);
 }
 
-function searchList(label, options, current, choose) {
+function searchList(label, options, current, choose, caption = () => "") {
   let active = -1;
   let shown = [];
   const list = el("ul", { class: "options", role: "listbox", id: "options", "aria-label": label });
@@ -37,7 +37,7 @@ function searchList(label, options, current, choose) {
     shown = options.filter(([code, name]) => words.every((word) => `${name} ${code}`.toLowerCase().includes(word)));
     list.replaceChildren(...shown.map(([code, name], i) => el("li", {
       role: "option", id: `option-${i}`, "aria-selected": String(code === current), on: { click: () => pick(code) },
-    }, name)));
+    }, el("span", {}, name), caption(code) ? el("small", {}, caption(code)) : null)));
     if (!shown.length) list.append(el("li", { class: "none" }, "Nothing matches. Names held by fewer than 10 patients are not listed."));
     mark(shown.findIndex(([code]) => code === current));
   };
@@ -154,7 +154,7 @@ export class Editor {
       this.update();
       this.refresh(this.editStart());
     })];
-    if (start) fields.push(searchList("Drug or diagnosis", this.words.options[start.kind], start.name, (name) => { start.name = name; this.update(); }));
+    if (start) fields.push(searchList("Drug or diagnosis", this.words.options[start.kind], start.name, (name) => { start.name = name; this.update(); }, (code) => this.words.code(start.kind, code)));
     return [...fields, this.done()];
   }
 
@@ -178,6 +178,29 @@ export class Editor {
     this.sentence.querySelector(`[data-part="${this.question.criteria.length - 1}"]`).click();
   }
 
+  // Known cut-offs fill in "at least" and the value together.
+  thresholds(index) {
+    const criterion = this.question.criteria[index];
+    const known = THRESHOLDS[criterion.name];
+    if (!known) return null;
+    const current = criterion.compare === ">=" ? criterion.value : null;
+    return el("div", { class: "threshold" }, el("p", {}, "Clinical cut-offs"),
+      choices("Clinical cut-offs", known.map(([value, text]) => [value, `${text} ≥ ${value}`]), current, (value) => {
+        Object.assign(criterion, { compare: ">=", value });
+        this.update();
+        this.refresh(this.editCriterion(index));
+      }));
+  }
+
+  // A different test has different cut-offs, so the whole editor is drawn again.
+  rename(index, name) {
+    const criterion = this.question.criteria[index];
+    if (criterion.name === name) return;
+    criterion.name = name;
+    this.update();
+    if (criterion.kind === "lab") this.refresh(this.editCriterion(index));
+  }
+
   editCriterion(index) {
     const criterion = this.question.criteria[index];
     const { kind } = criterion;
@@ -185,9 +208,11 @@ export class Editor {
     const fields = [
       choices("Include or exclude", HAS[kind].map((text, i) => [i === 1, text]), Boolean(criterion.exclude), set("exclude")),
       kind === "sex" ? choices("Sex", this.words.options.sex, criterion.name, set("name"))
-        : searchList(KINDS[kind], this.words.options[kind], criterion.name, set("name")),
+        : searchList(KINDS[kind], this.words.options[kind], criterion.name, (name) => this.rename(index, name), (code) => this.words.code(kind, code)),
     ];
     if (kind === "lab") {
+      const cutoffs = this.thresholds(index);
+      if (cutoffs) fields.push(cutoffs);
       fields.push(choices("Comparison", Object.entries(COMPARE), criterion.compare, set("compare")),
         numberField("Value", criterion.value, set("value"), { step: "any" }));
     }

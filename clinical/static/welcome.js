@@ -5,9 +5,9 @@ import { crowd, unitFor } from "./people.js";
 const NARROW = matchMedia("(max-width: 760px)");
 const SHOWN = 4;
 const TOPICS = [
-  ["diagnosis", "diagnoses", ["44054006", "59621000", "230690007", "53741008"]],
-  ["drug", "drugs", ["metformin", "lisinopril", "simvastatin", "clopidogrel"]],
-  ["lab", "lab results", [["4548-4", 5.7], ["39156-5", 30], ["8480-6", 140], ["18262-6", 130]]],
+  ["diagnosis", "diagnoses", "SNOMED CT", ["44054006", "59621000", "230690007", "53741008"]],
+  ["drug", "drugs", "by ingredient", ["metformin", "lisinopril", "simvastatin", "clopidogrel"]],
+  ["lab", "lab results", "LOINC", [["4548-4", 5.7], ["39156-5", 30], ["8480-6", 140], ["18262-6", 130]]],
 ];
 
 function questions(kind, familiar, words) {
@@ -18,10 +18,13 @@ function questions(kind, familiar, words) {
   return known.length ? known : words.options[kind].slice(0, SHOWN).map(([name]) => ({ start: { kind, name }, criteria: [] }));
 }
 
-function topic([kind, label, familiar], words, open) {
-  const items = questions(kind, familiar, words).map((question) => el("li", {},
-    el("button", { type: "button", on: { click: () => open(question) } }, words.title(question))));
-  return el("section", {}, el("h2", {}, el("b", {}, number(words.options[kind].length)), ` ${label}`), el("ul", {}, ...items));
+function topic([kind, label, system, familiar], words, open) {
+  const items = questions(kind, familiar, words).map((question) => {
+    const { name } = question.start ?? question.criteria[0];
+    const code = words.code(kind, name) ? el("small", {}, name) : null;
+    return el("li", {}, el("button", { type: "button", on: { click: () => open(question) } }, words.title(question), code));
+  });
+  return el("section", {}, el("h2", {}, el("b", {}, number(words.options[kind].length)), ` ${label}`, el("small", {}, system)), el("ul", {}, ...items));
 }
 
 export function welcome({ overview: { patients, files }, words }, open) {

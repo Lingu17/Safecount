@@ -52,7 +52,7 @@ async function ask(event) {
     const result = await request(`/api/count?dataset=${dataset.id}`, { body: question });
     // Drop the answer if the question or dataset changed while it was being counted.
     if (dataset !== current || JSON.stringify(question) !== JSON.stringify(editor.question)) return;
-    drawAnswer(find("answer"), { question, result, words: dataset.words, dataset, breakdowns: {}, fail: showFailure });
+    drawAnswer(find("answer"), { question, result, words: dataset.words, dataset, breakdowns: {}, fail: showFailure, open: openQuestion });
   } catch (error) {
     clearAnswer();
     showFailure(error);
