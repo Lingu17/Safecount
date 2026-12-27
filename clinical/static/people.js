@@ -1,4 +1,4 @@
-// Draws counts as people. One figure is a head and a body, the same shape as in the logo.
+// Draws counts as people. One figure is a head and a body.
 const SVG = "http://www.w3.org/2000/svg";
 const WIDE = 10;
 const TALL = 21;

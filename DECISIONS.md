@@ -18,3 +18,4 @@
 - 2026-12-27: Stop the server after 3 seconds even if a browser connection is still open, over waiting for it. An abandoned tab could block shutdown forever.
 - 2026-12-27: Show percentages, confidence intervals and exclusions only between two exact counts already on the page. They add nothing a reader could not work out, so the disclosure gate still covers them.
 - 2026-12-27: Draw the metformin model on a plain canvas over adding a 3D library. There is no dependency to pin and it respects reduced motion.
+- 2026-12-27: Logo is an S drawn as a stethoscope, over the earlier tally of people. It says medicine at a glance and stays readable in a browser tab.

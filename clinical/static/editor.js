@@ -1,8 +1,9 @@
 // The question as a patient wristband. Each printed field opens a small editor below it.
 // The whole sentence stays in the page as hidden text, so screen readers hear a question and not a form.
-import { el } from "./dom.js";
+import { el, tool } from "./dom.js";
 import { COMPARE, HAS, KINDS, THRESHOLDS } from "./words.js";
 
+const INSTRUMENTS = { diagnosis: "stethoscope", lab: "vials", drug: "capsule", sex: "person" };
 const FIRST = { diagnosis: "44054006", lab: "4548-4", drug: "metformin", sex: "F" };
 
 export function choices(label, options, current, change) {
@@ -167,7 +168,8 @@ export class Editor {
   }
 
   chooseKind() {
-    return Object.entries(KINDS).filter(([kind]) => this.first(kind)).map(([kind, text]) => el("button", { type: "button", on: { click: () => this.add(kind) } }, text));
+    return Object.entries(KINDS).filter(([kind]) => this.first(kind)).map(([kind, text]) => el("button", { type: "button", class: "kind", on: { click: () => this.add(kind) } },
+      tool(INSTRUMENTS[kind], 24), text));
   }
 
   add(kind) {

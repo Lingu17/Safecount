@@ -4,7 +4,14 @@ main:focus { outline: none; }
 .page, .result, .crowd-strip, .more, .failure, .facts, .waiting { padding-inline: max(24px, (100% - 1200px) / 2); }
 .page { padding-block: 36px 56px; }
 .page > * + * { margin-top: 20px; }
-.page > h1 + .lead, .page > .heading + .lead { margin-top: 8px; }
+.page > h1 + .lead { margin-top: 8px; }
+.page-head { display: flex; align-items: center; gap: 20px; }
+.page-head > div { flex: 1; min-width: 0; }
+.page-head .lead { margin-top: 6px; }
+.tool { flex: none; filter: drop-shadow(0 8px 7px #4a1a0f29); }
+.topics .tool, .editor .tool { filter: none; }
+.topics .tool { align-self: center; margin-right: 4px; }
+.kind { justify-content: flex-start; gap: 10px; min-height: 42px; }
 h1 { font-size: 30px; }
 h2 { font-size: 19px; }
 .lead { max-width: 78ch; color: var(--soft); }
@@ -196,6 +203,9 @@ dt { font-family: var(--display); font-weight: 600; font-size: 20px; line-height
   .library ul { grid-auto-columns: minmax(190px, 1fr); gap: 0 16px; }
 }
 @media (max-width: 760px) {
+  .page-head { flex-wrap: wrap; gap: 12px 16px; }
+  .page-head .tool { width: 56px; height: 56px; }
+  .page-head > div { flex: 1 1 200px; }
   .ask, .topics { grid-template-columns: minmax(0, 1fr); }
   .band { display: grid; }
   .clasp { width: auto; }

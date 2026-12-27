@@ -10,6 +10,9 @@ export function el(tag, attributes = {}, ...children) {
   return node;
 }
 
+// The instruments are decoration, so screen readers skip them.
+export const tool = (name, size) => el("img", { class: "tool", src: `/static/tools/${name}.svg`, alt: "", width: size, height: size });
+
 export const number = (value) => value.toLocaleString("en-US");
 
 export const pill = (text, kind = "") => el("span", { class: `pill ${kind}` }, text);
