@@ -10,63 +10,88 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="bar">
-  <a class="brand" href="#ask"><img src="/static/icon.svg" alt="" width="22" height="22">Safecount</a>
+<aside class="side">
+  <a class="brand" href="#ask"><img src="/static/icon.svg" alt="" width="20" height="20">Safecount</a>
   <nav aria-label="Main">
-    <a href="#ask">Ask</a>
-    <a href="#quality">Data quality</a>
-    <a href="#safety">Safety</a>
-    <a href="#log">Question log</a>
+    <a href="#ask"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>Ask a question</a>
+    <a href="#quality"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h6"/></svg>Data quality</a>
+    <a href="#safety"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 3 4v4c0 3 2 5 5 6 3-1 5-3 5-6V4z"/></svg>Safety</a>
+    <a href="#log"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg>Question log</a>
+    <a href="#datasets"><svg viewBox="0 0 16 16" aria-hidden="true"><ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/></svg>Datasets</a>
   </nav>
-</header>
-<main id="main" tabindex="-1">
-  <p id="failure" class="failure" role="alert" hidden></p>
-
-  <section id="view-ask" class="view">
-    <h1>How many patients…</h1>
-    <form id="question">
-      <div id="clauses" class="clauses"></div>
-      <div class="adders" role="group" aria-label="Add a condition">
-        <span>Add</span>
-        <button type="button" data-add="diagnosis">Diagnosis</button>
-        <button type="button" data-add="lab">Lab result</button>
-        <button type="button" data-add="drug">Drug</button>
-        <button type="button" data-add="sex">Sex</button>
-      </div>
-      <div class="actions">
-        <button class="primary" type="submit">Count patients</button>
-        <button type="button" id="reset">Reset to the research question</button>
-      </div>
-    </form>
-    <div id="answer" class="answer" aria-live="polite"></div>
+  <section class="library" aria-labelledby="library-title">
+    <h2 id="library-title">Questions</h2>
+    <ul id="library"></ul>
   </section>
+  <p class="source" id="version"></p>
+</aside>
+<div class="column">
+  <header class="top">
+    <p class="crumb">Safecount <span aria-hidden="true">/</span> <b id="crumb">Ask a question</b></p>
+    <button type="button" id="switcher" class="switcher" popovertarget="switcher-list"><span class="sr">Dataset: </span><span id="switcher-name">Loading</span></button>
+    <ul id="trust" class="trust" aria-label="About this dataset"></ul>
+  </header>
+  <main id="main" tabindex="-1">
+    <div id="failure" class="failure" role="alert" hidden><span></span><button type="button" hidden>Try again</button></div>
 
-  <section id="view-quality" class="view" hidden>
-    <h1>What cleaning changed</h1>
-    <p class="lead">Every row in the four files is stored or listed as rejected. The totals must add up, or nothing is published.</p>
-    <div class="scroll"><table id="files"></table></div>
-    <h2>Rules, by rows affected</h2>
-    <div class="scroll"><table id="rules"></table></div>
-  </section>
+    <section id="view-ask">
+      <form id="question" class="card query">
+        <h1 id="sentence" class="sentence"><span class="bone wide"></span><span class="bone"></span></h1>
+        <div class="actions">
+          <span class="hint">Select an underlined part to change it.</span>
+          <button type="button" id="save" aria-label="Save question">Save</button>
+          <button class="primary" type="submit">Count patients</button>
+        </div>
+      </form>
+      <div id="answer" aria-live="polite"></div>
+    </section>
 
-  <section id="view-safety" class="view" hidden>
-    <h1>What protects patients</h1>
-    <p class="lead" id="scan"></p>
-    <dl class="promises">
-      <div><dt>Small groups</dt><dd>Fewer than 10 patients is always refused, and the refusal reads the same whether the true count is 0 or 9.</dd></div>
-      <div><dt>Subtraction</dt><dd>Each new cohort is compared with every cohort already counted. If one sits inside the other with a gap of 1 to 9 people, the new count is rounded.</dd></div>
-      <div><dt>Identity</dt><dd>Names, addresses and ID numbers become made-up IDs. Each patient’s dates move together by up to a year, so time between events stays exact.</dd></div>
-    </dl>
-    <h2>Attacks we ran on our own system</h2>
-    <div class="scroll"><table id="attacks"></table></div>
-  </section>
+    <section id="view-quality" hidden>
+      <div class="heading"><h1>What cleaning changed</h1><button type="button" id="quality-report">Download report (JSON)</button></div>
+      <p class="lead">Every row is either stored or listed as rejected. The totals must add up, or nothing is published.</p>
+      <div class="card sheet"><table id="files"></table></div>
+      <div class="heading"><h2>Rules by rows affected</h2><div id="actions-filter"></div></div>
+      <div class="card sheet"><table id="rules"></table></div>
+    </section>
 
-  <section id="view-log" class="view" hidden>
-    <h1>Question log</h1>
-    <p class="lead">Every question and its outcome. Counts are never stored here.</p>
-    <div class="scroll"><table id="history"></table></div>
-  </section>
-</main>
-<footer>Synthetic patients only. Coherent Data Set, MITRE, CC BY 4.0. <span id="version"></span></footer>
+    <section id="view-safety" hidden>
+      <h1>What protects patients</h1>
+      <p class="lead" id="scan"></p>
+      <dl class="card promises">
+        <div><dt>Small groups</dt><dd>Fewer than 10 patients is always withheld, and 0 looks exactly the same as 9.</dd></div>
+        <div><dt>Combined answers</dt><dd>If a new count would let someone solve for a group of 1 to 9 people, it is rounded.</dd></div>
+        <div><dt>Identity</dt><dd>Names, addresses and ID numbers become made-up IDs. Each patient’s dates move together by up to a year.</dd></div>
+      </dl>
+      <div class="heading"><h2>Attacks on our own system</h2></div>
+      <div class="card sheet"><table id="attacks"></table></div>
+    </section>
+
+    <section id="view-log" hidden>
+      <h1>Question log</h1>
+      <p class="lead">Every question asked of this dataset and its outcome. Counts are never stored here.</p>
+      <div class="card sheet"><table id="history"></table></div>
+    </section>
+
+    <section id="view-datasets" hidden>
+      <h1>Datasets</h1>
+      <p class="lead">Each dataset has its own database, secret key and question memory. Uploaded files are erased as soon as processing ends.</p>
+      <div id="builds"></div>
+      <div class="card sheet"><table id="datasets"></table></div>
+      <form id="upload" class="card upload">
+        <h2>Add a dataset</h2>
+        <label class="field">Dataset name<input id="dataset-name" maxlength="60" required autocomplete="off" placeholder="For example, Diabetes clinic 2026"></label>
+        <label class="drop-zone" id="drop-zone"><b>Drop the four CSV files here</b><span>or select them from your computer</span><input type="file" id="files-input" multiple accept=".csv,text/csv"></label>
+        <ul id="chosen" class="chosen"></ul>
+        <div class="actions"><span class="hint" id="upload-note" role="status"></span><button type="submit" class="primary" disabled>Upload and process</button></div>
+      </form>
+    </section>
+
+    <section id="view-empty" hidden>
+      <div class="card empty-state"><h1>No dataset yet</h1><p>Add your four CSV files to start asking questions.</p><a class="button primary" href="#datasets">Add a dataset</a></div>
+    </section>
+  </main>
+</div>
+<div id="switcher-list" class="editor menu" popover aria-label="Switch dataset"></div>
+<div id="editor" class="editor" popover role="dialog" aria-label="Edit this part of the question"></div>
 </body>
 </html>

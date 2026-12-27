@@ -22,6 +22,16 @@ ATTACKS = "attack_report.json"
 
 
 def build(folder, output, key_file):
+    """Build and publish the dataset with the key that keeps made-up IDs stable between runs."""
+    check_folder(folder)
+    return build_private(folder, output, Pseudonymizer(load_or_create_key(key_file)))
+
+
+def _no_progress(stage, source=None, rows=0):
+    """The command line prints one report at the end, so it ignores progress."""
+
+
+def build_private(folder, output, pseudonymizer, progress=_no_progress):
     """Build and publish the dataset. Nothing is published unless every check passes."""
     check_folder(folder)
     output = Path(output)
@@ -29,25 +39,27 @@ def build(folder, output, key_file):
     drafts = {name: output / f"{name}.draft" for name in (DATASET, REPORT, REJECTED)}
     _discard(drafts.values())
     try:
-        report = _write_drafts(folder, drafts, Pseudonymizer(load_or_create_key(key_file)))
+        report = _write_drafts(folder, drafts, pseudonymizer, progress)
         _publish(output, drafts)
     finally:
         _discard(drafts.values())
     return report
 
 
-def _write_drafts(folder, drafts, pseudonymizer):
+def _write_drafts(folder, drafts, pseudonymizer, progress):
     started = time.perf_counter()
     connection = sqlite3.connect(drafts[DATASET])
     try:
-        loader = Loader(folder, connection, pseudonymizer)
+        loader = Loader(folder, connection, pseudonymizer, progress=progress)
         loader.run()
         loaded = time.perf_counter()
+        progress("leak_check")
         _write_rejected(drafts[REJECTED], loader.rejected)
         values, findings = scan_database(connection, loader.identities)
     finally:
         connection.close()
     report = {
+        "folder": Path(folder).resolve().name,
         "files": loader.totals,
         "rules": [{"rule": rule, "source": source, "rows": rows} for (rule, source), rows in sorted(loader.effects.items())],
         "seconds": {"load": round(loaded - started, 1), "leak_scan": round(time.perf_counter() - loaded, 1)},
@@ -121,6 +133,8 @@ def run(folder, output, key_file):
         report = build(folder, output, key_file)
         answer = ask(output, parse_question(RESEARCH_QUESTION))
         raw = second_opinion.result()
+    report["matches_raw_files"] = agrees(answer, raw)
+    (Path(output) / REPORT).write_text(json.dumps(report, indent=2), encoding="utf-8")
     return report, answer, raw
 
 

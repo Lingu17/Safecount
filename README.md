@@ -13,16 +13,24 @@ You need Python 3.12 or newer. The pipeline itself installs nothing.
 python -m clinical run --data path/to/coherent-clinical-data-csv
 ```
 
-This loads, cleans, makes private, scans for leaks, answers the question and checks the answer. It works on any folder with the same four files. Results go to `output/`.
+This loads, cleans, makes private, scans for leaks, answers the question and checks the answer. It works on any folder with the same four files. Results go to `output/`. `python -m clinical --data <folder>` does the same.
 
 ```
 python -m clinical stress --data path/to/folder        # plant 10 bad rows, make 6 attacks, show each response
 python -m clinical ask questions/early_hypertension.json
 pip install -r requirements.txt
+python tools/audit.py --data path/to/folder            # compare 1,500 random questions with the raw files
 python -m clinical serve                               # web interface at http://127.0.0.1:8000
 ```
 
-Tests:
+## Add your own dataset in the browser
+
+Open **Datasets**, name the dataset and drop in `patients.csv`, `conditions.csv`, `medications.csv` and `observations.csv`. Wrong or missing columns are explained before anything is uploaded. The same pipeline then runs in the background, with live row counts and timings, and a dataset with even one leak is never opened.
+
+Each dataset is one file, `data/workspaces/<id>.db`, with its own ledger beside it. Its secret key exists only while it is being built. The uploaded files are erased when processing ends, whether it worked or not. Switch datasets from the top bar.
+
+## Tests
+
 
 ```
 pip install -r requirements-dev.txt
@@ -40,11 +48,14 @@ Measured on a Windows 11 laptop with Python 3.14.
 | Rows stored | 1,889,780 |
 | Exact repeats removed | 1,249 |
 | Impossible values rejected | 3 |
-| Original identifiers found in output | 0, across about 458,000 values |
-| Full run | 31 to 50 seconds, depending on what else is running |
-| One question | 4 to 17 ms |
+| Original identifiers found in output | 0, across 458,277 values |
+| Full run | 29 to 53 seconds, depending on what else is running |
+| Random questions compared with the raw files | 3,000, with 0 different answers |
+| Finding matching patients | about 5 ms per question |
+| Full dataset uploaded in the browser (341 MB) | ready in 43 seconds, same answer |
+| Privacy check after 200 earlier questions | about 134 ms |
 | Attacks handled | 16 of 16 |
-| Automated tests | 127 passing |
+| Automated tests | 182 passing |
 
 ## How it fits together
 
@@ -61,19 +72,21 @@ Measured on a Windows 11 laptop with Python 3.14.
 | `rules.py` | Every cleaning rule and its reason |
 | `privacy.py` | Made-up IDs, date shifts, leak scan |
 | `question.py`, `cohort.py` | Checks a question, finds matching patients |
-| `disclosure.py` | Decides which numbers may leave |
+| `disclosure.py`, `equations.py` | Decide which numbers may leave |
 | `rawcheck.py` | The independent second answer |
 | `stress.py` | Attacks on our own system |
+| `workspaces.py`, `served.py` | Uploaded datasets: checks, background build, isolation, deletion |
+| `tools/audit.py` | Random questions, checked against the raw files |
 
 `secrets/pseudonym.key` is created on the first run. It keeps made-up IDs stable between runs. Never share it, and never commit it.
 
 ## 60-second demo
 
 1. Run `python -m clinical run --data ...`. Point at the row totals, the leak scan and **66, confirmed**.
-2. Open the web page and press **Count patients**. Same 66, with the path that led there.
-3. Change "above" to "at least". The answer becomes **≈ 70**: the exact number would expose a group of fewer than 10 people.
+2. Open the web page and press **Count patients**. Same 66, with the path that led there. Break it down by age: the small groups are withheld.
+3. Select the underlined HbA1c part and change "above" to "at least". The answer becomes **≈ 70**: the exact number would expose a group of fewer than 10 people.
 4. Change 5.7 to 9.4. The count is withheld, and nobody can tell 0 from 9.
-5. Open **Safety** and show the 16 attacks.
+5. Open **Safety** and show the 16 attacks. Open **Datasets** to show that anyone can add their own files.
 
 Design, limits and AI log: [DESIGN.md](DESIGN.md). Decisions: [DECISIONS.md](DECISIONS.md).
 

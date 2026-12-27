@@ -45,6 +45,15 @@ class Visit(NamedTuple):
     age: int
 
 
+class Measure(NamedTuple):
+    """Everything about a test and its written unit that is the same on every row."""
+
+    target: str
+    factor: tuple | None
+    low: float
+    high: float
+
+
 class RowRejected(Exception):
     def __init__(self, rule, reason):
         super().__init__(rule)
@@ -72,11 +81,12 @@ def check_folder(folder):
 class Loader:
     """Holds the state shared by the four files while one dataset is built."""
 
-    def __init__(self, folder, connection, pseudonymizer, today=None):
+    def __init__(self, folder, connection, pseudonymizer, today=None, progress=None):
         self.folder = Path(folder)
         self.db = connection
         self.ids = pseudonymizer
         self.today = today or date.today()
+        self.progress = progress or (lambda stage, source=None, rows=0: None)
         self.identities = IdentityIndex()
         self.people = {}
         self.effects = Counter()
@@ -87,6 +97,7 @@ class Loader:
         # Rows from one visit sit together in the files, so a small cache avoids most repeat work.
         self._visit = lru_cache(maxsize=1024)(self._find_visit)
         self._id = lru_cache(maxsize=1024)(pseudonymizer.token)
+        self._measure = lru_cache(maxsize=None)(self._find_measure)
 
     def run(self):
         self.db.executescript(store.FAST_BUILD + store.SCHEMA)
@@ -94,6 +105,7 @@ class Loader:
         self._load("conditions", "diagnosis", self._diagnosis)
         self._load("medications", "prescription", self._prescription)
         self._load("observations", "lab", self._lab)
+        self.progress("index")
         self._write_reference_tables()
         self.db.executescript(store.FIRST_EVENTS)
         self.db.commit()
@@ -101,7 +113,8 @@ class Loader:
         self._check_every_row_is_accounted_for()
 
     def _note(self, rule, source, rows=1):
-        self.effects[rule, source] += rows
+        if rows:
+            self.effects[rule, source] += rows
 
     def _reject(self, source, line, rule, reason, patient_id=None):
         self._note(rule, source)
@@ -111,12 +124,15 @@ class Loader:
         """Yield (line number, needed values) and reject repeats and broken rows on the way."""
         seen = set()
         read = 0
+        self.progress("ingest", source, 0)
         with open(self.folder / f"{source}.csv", encoding="utf-8-sig", errors="replace", newline="") as handle:
             reader = csv.reader(handle)
             header = next(reader)
             wanted = [header.index(column) for column in COLUMNS[source]]
             for row in reader:
                 read += 1
+                if read % BATCH == 0:
+                    self.progress("ingest", source, read)
                 if len(row) != len(header):
                     self._reject(source, reader.line_num, "bad_shape", f"{len(row)} columns, expected {len(header)}")
                     continue
@@ -126,6 +142,7 @@ class Loader:
                     continue
                 seen.add(digest)
                 yield reader.line_num, [row[index] for index in wanted]
+        self.progress("ingest", source, read)
         self.totals[source] = {"read": read}
 
     def _load_patients(self):
@@ -180,7 +197,7 @@ class Loader:
     def _load(self, source, table, clean):
         stored, batch, width = 0, [], {"diagnosis": 6, "prescription": 8, "lab": 8}[table]
         insert = f"INSERT INTO {table} VALUES ({','.join('?' * width)})"
-        self._moments = defaultdict(set) if source == "observations" else Counter()
+        self._first_result, self._clashes, self._starts = {}, defaultdict(set), Counter()
         for line, values in self._rows(source):
             patient = values[COLUMNS[source].index("PATIENT")]
             try:
@@ -198,13 +215,15 @@ class Loader:
         self._count_clashes(source)
 
     def _count_clashes(self, source):
-        if source == "medications":
-            repeats = sum(count - 1 for count in self._moments.values() if count > 1)
-            self._note("overlapping_prescription", source, repeats)
-        if source == "observations":
-            clashes = sum(len(values) for values in self._moments.values() if len(values) > 1)
-            self._note("conflicting_result", source, clashes)
-        del self._moments
+        repeats = sum(count - 1 for count in self._starts.values())
+        self._note("overlapping_prescription", source, repeats)
+        self._note("conflicting_result", source, sum(len(values) for values in self._clashes.values()))
+        del self._first_result, self._clashes, self._starts
+
+    def _compare_result(self, moment, number):
+        first = self._first_result.setdefault(moment, number)
+        if first != number:
+            self._clashes[moment].update((first, number))
 
     def _day(self, text, field):
         day = norm.parse_day(text)
@@ -250,8 +269,12 @@ class Loader:
         return text
 
     def _name(self, kind, code, description):
-        code, description = self._text(code, "CODE"), self._text(description, "DESCRIPTION")
-        self.names[kind, code][description] += 1
+        names = self.names[kind, code] if (kind, code) in self.names else None
+        if names is None or description not in names:
+            self._text(code, "CODE")
+            self._text(description, "DESCRIPTION")
+            names = self.names[kind, code]
+        names[description] += 1
 
     def _diagnosis(self, start, stop, patient, encounter, code, description):
         visit = self._event("conditions", patient, code, start, "START")
@@ -263,7 +286,7 @@ class Loader:
         visit = self._event("medications", patient, code, start, "START")
         stop_date = self._stop("medications", visit.person, visit.day, stop)
         self._name("drug", code, description)
-        self._moments[visit.person.pid, start, code] += 1
+        self._starts[visit.person.pid, start, code] += 1
         return (
             visit.person.pid, code, visit.shifted, stop_date, visit.age,
             self._id("EN", encounter), self._id("PY", payer), self._text(reason, "REASONCODE") or None,
@@ -276,7 +299,7 @@ class Loader:
             self._note("blank_optional", "observations")
         elif kind == "numeric":
             number, unit = self._number(code, value, unit)
-            self._moments[visit.person.pid, taken, code].add(number)
+            self._compare_result((visit.person.pid, taken, code), number)
         elif len(value) > LONGEST_TEXT:
             self._note("payload_withheld", "observations")
         else:
@@ -297,20 +320,25 @@ class Loader:
         if not math.isfinite(number):
             raise RowRejected("bad_number", "VALUE is not a number")
         unit = norm.standard_unit(written_unit)
-        true_unit = norm.correct_label(code, number, unit)
-        target = self.units.setdefault(code, true_unit)
-        converted = norm.convert(code, number, true_unit, target)
-        if converted is None:
-            raise RowRejected("unknown_unit", f"unit cannot be converted to {target or 'no unit'}")
-        if not norm.is_possible(code, converted):
-            raise RowRejected("impossible_value", f"outside the possible range in {target}")
+        true_unit = norm.correct_label(code, number, unit) if (code, unit) in ref.MISLABELLED else unit
+        measure = self._measure(code, true_unit)
+        if measure.factor is None:
+            raise RowRejected("unknown_unit", f"unit cannot be converted to {measure.target or 'no unit'}")
+        if true_unit != measure.target:
+            number = round(number * measure.factor[0] + measure.factor[1], 4)
+        if not measure.low <= number <= measure.high:
+            raise RowRejected("impossible_value", f"outside the possible range in {measure.target}")
         if true_unit != unit:
             self._note("unit_mislabelled", "observations")
-        elif true_unit != target:
+        elif true_unit != measure.target:
             self._note("unit_converted", "observations")
-        elif unit != written_unit.strip():
+        elif unit != written_unit:
             self._note("unit_spelling", "observations")
-        return converted, target
+        return number, measure.target
+
+    def _find_measure(self, code, unit):
+        target = self.units.setdefault(code, unit)
+        return Measure(target, norm.conversion(code, unit, target), *ref.POSSIBLE_RANGE.get(code, (-math.inf, math.inf)))
 
     def _write_reference_tables(self):
         concepts = []

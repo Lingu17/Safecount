@@ -2,6 +2,7 @@
 
 import random
 import sqlite3
+from fractions import Fraction
 from itertools import combinations
 
 import pytest
@@ -105,3 +106,52 @@ def test_receipt_is_the_same_question_same_receipt():
     gate = disclosure.Gate(dataset, ":memory:", "dataset")
     question = parse_question(RESEARCH_QUESTION)
     assert gate.ask(question)["receipt"] == gate.ask(question)["receipt"]
+
+
+def test_three_overlapping_counts_cannot_expose_the_people_in_none(scripted):
+    """200 - |A| - |B| + |A and B| = people in neither. No two of these cohorts are nested closely."""
+    a, b = set(range(1, 121)), set(range(100, 196))
+    assert scripted.ask(a)["outcome"] == "answered"
+    assert scripted.ask(b)["outcome"] == "answered"
+    assert len(set(range(1, 201)) - a - b) == 5
+    assert scripted.ask(a & b)["outcome"] == "rounded"
+
+
+def _solvable(target, cohorts, size):
+    """Independent check by exact fractions: is the target a combination of the answered cohorts?"""
+    rows = [[Fraction(pid in cohort) for pid in range(1, size + 1)] for cohort in cohorts]
+    goal = [Fraction(pid in target) for pid in range(1, size + 1)]
+    rank = 0
+    for column in range(size):
+        pivot = next((r for r in range(rank, len(rows)) if rows[r][column]), None)
+        if pivot is None:
+            continue
+        rows[rank], rows[pivot] = rows[pivot], rows[rank]
+        rows[rank] = [value / rows[rank][column] for value in rows[rank]]
+        for r in range(len(rows)):
+            if r != rank and rows[r][column]:
+                rows[r] = [x - rows[r][column] * y for x, y in zip(rows[r], rows[rank])]
+        goal = [x - goal[column] * y for x, y in zip(goal, rows[rank])]
+        rank += 1
+    return not any(goal)
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_no_small_cell_can_be_solved_from_every_answer_together(seed, monkeypatch):
+    rng = random.Random(seed)
+    size = 60
+    gate = Scripted(monkeypatch, range(1, size + 1))
+    traits = [frozenset(rng.sample(range(1, size + 1), rng.randint(20, 45))) for _ in range(4)]
+    exact = [frozenset(range(1, size + 1))]
+    for _ in range(25):
+        cohort = frozenset(range(1, size + 1))
+        for trait in rng.sample(traits, rng.randint(1, 3)):
+            cohort = cohort & trait if rng.random() < 0.6 else cohort - trait
+        if gate.ask(cohort)["outcome"] == "answered":
+            exact.append(cohort)
+    cells = {}
+    for pid in range(1, size + 1):
+        cells.setdefault(tuple(pid in trait for trait in traits), set()).add(pid)
+    small = [cell for cell in cells.values() if len(cell) < disclosure.MIN_COUNT]
+    assert small and len(set(exact)) > 2
+    assert not any(_solvable(cell, set(exact), size) for cell in small)

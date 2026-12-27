@@ -40,11 +40,12 @@ def test_generic_drug_names(description, ingredients):
 
 
 def test_hba1c_converts_from_mmol_per_mol():
-    assert norm.convert("4548-4", 48, "mmol/mol", "%") == pytest.approx(6.5, abs=0.05)
+    scale, offset = norm.conversion("4548-4", "mmol/mol", "%")
+    assert 48 * scale + offset == pytest.approx(6.5, abs=0.05)
 
 
 def test_unknown_conversion_is_not_guessed():
-    assert norm.convert("4548-4", 6.1, "mmol/L", "%") is None
+    assert norm.conversion("4548-4", "mmol/L", "%") is None
 
 
 @pytest.mark.parametrize("code, value, written, true_unit", [

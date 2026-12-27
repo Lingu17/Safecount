@@ -66,16 +66,8 @@ def correct_label(code, value, unit):
     return true_unit if low <= value <= high else unit
 
 
-def convert(code, value, unit, target):
-    """Convert a value to the target unit, or return None when no safe conversion exists."""
+def conversion(code, unit, target):
+    """Return (scale, offset) from one unit to another, or None when no safe conversion exists."""
     if unit == target:
-        return value
-    factor = ref.CONVERSIONS.get((code, unit, target)) or ref.CONVERSIONS.get((None, unit, target))
-    if factor is None:
-        return None
-    return round(value * factor[0] + factor[1], 4)
-
-
-def is_possible(code, value):
-    low, high = ref.POSSIBLE_RANGE.get(code, (float("-inf"), float("inf")))
-    return low <= value <= high
+        return 1.0, 0.0
+    return ref.CONVERSIONS.get((code, unit, target)) or ref.CONVERSIONS.get((None, unit, target))

@@ -30,6 +30,7 @@ def _parser():
             command.add_argument("question", type=Path, help="JSON file, see questions/")
         if name == "serve":
             command.add_argument("--port", type=int, default=8000)
+            command.add_argument("--workspaces", type=Path, default=Path("data/workspaces"), help="where uploaded datasets are kept")
     return parser
 
 
@@ -86,14 +87,17 @@ def _serve(options):
         from .api import create_app
     except ImportError as err:
         raise ClinicalError("the web interface needs: pip install -r requirements.txt") from err
-    app = create_app(options.output)
+    app = create_app(options.output, options.workspaces)
     print(f"Open http://127.0.0.1:{options.port}")
     uvicorn.run(app, host="127.0.0.1", port=options.port, log_level="warning")
     return 0
 
 
 def main():
-    options = _parser().parse_args()
+    arguments = sys.argv[1:]
+    if arguments and arguments[0].startswith("--") and arguments[0] != "--help":
+        arguments.insert(0, "run")
+    options = _parser().parse_args(arguments)
     try:
         return {"run": _run, "ask": _ask, "stress": _stress, "serve": _serve}[options.command](options)
     except ClinicalError as err:

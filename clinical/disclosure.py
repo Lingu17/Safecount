@@ -7,16 +7,18 @@ import threading
 from datetime import UTC, datetime
 
 from . import __version__
-from .cohort import everyone, funnel
+from .cohort import everyone, funnel, groups
+from .equations import Equations
 
 MIN_COUNT = 10
 ROUND_TO = 10
 
 ANSWERED, ROUNDED, REFUSED = "answered", "rounded", "refused"
+BROKEN_DOWN = "broken down"
 
 MESSAGES = {
     ANSWERED: None,
-    ROUNDED: "Rounded to the nearest 10. The exact count, set beside an earlier answer, would describe fewer than 10 people.",
+    ROUNDED: "Rounded to the nearest 10. Combined with earlier answers, the exact count would describe fewer than 10 people.",
     REFUSED: "Fewer than 10 patients match, so no count is given.",
 }
 
@@ -38,9 +40,9 @@ def _pack(cohort):
 class Gate:
     """Remembers every cohort already counted, and refuses numbers that would expose a small group.
 
-    A count is exact only when the cohort has at least 10 people and no earlier cohort sits
-    inside it, or around it, with a gap of 1 to 9 people. Subtracting those two counts would
-    describe that gap.
+    A count is exact only when the cohort has at least 10 people and publishing it would not let
+    anyone work out the size of a group of 1 to 9, whether by subtracting one earlier count or by
+    combining many of them.
     """
 
     # ONCALL_NOTE: if ordinary questions keep coming back rounded, the ledger is full of close
@@ -53,7 +55,12 @@ class Gate:
         self._lock = threading.Lock()
         self._everyone = _pack(everyone(dataset))
         rows = self._ledger.execute("SELECT cohort FROM release")
-        self._released = {int.from_bytes(row[0], "big") for row in rows} | {self._everyone}
+        self._released = {self._everyone}
+        self._equations = Equations(self._everyone).with_count(self._everyone)
+        for (packed,) in rows:
+            cohort = int.from_bytes(packed, "big")
+            self._released.add(cohort)
+            self._equations = self._equations.with_count(cohort)
 
     def ask(self, question):
         """Answer a question with counts that are safe to publish, and log it."""
@@ -64,6 +71,19 @@ class Gate:
             self._log(question, outcome)
         return {"outcome": outcome, "count": count, "message": MESSAGES[outcome], "steps": shown, "receipt": self._receipt(question)}
 
+    def break_down(self, question, by):
+        """Split a cohort by sex, race or age. Every group passes the same checks as any question."""
+        with self._lock:
+            cohort = _pack(funnel(self._dataset, question)[-1][1])
+            if self._decide(cohort)[0] == REFUSED:
+                return {"outcome": REFUSED, "message": MESSAGES[REFUSED], "groups": []}
+            shown = []
+            for name, members in groups(self._dataset, question, by):
+                outcome, count = self._decide(cohort & _pack(members))
+                shown.append({"group": name, "outcome": outcome, "count": count})
+            self._log(question, BROKEN_DOWN)
+        return {"outcome": BROKEN_DOWN, "message": None, "groups": shown}
+
     def _receipt(self, question):
         """Identify the question, data and code. It never covers the count, which could be guessed from it."""
         parts = {"question": question.fingerprint(), "dataset": self._dataset_id, "version": __version__}
@@ -73,8 +93,13 @@ class Gate:
         size = cohort.bit_count()
         if size < MIN_COUNT:
             return REFUSED, None
-        if any(self._exposes(cohort, earlier) for earlier in self._released):
+        if cohort in self._released:
+            return ANSWERED, size
+        after = self._equations.with_count(cohort)
+        nested = any(self._exposes(cohort, earlier) for earlier in self._released)
+        if nested or after.expose_group_under(MIN_COUNT):
             return ROUNDED, (size + ROUND_TO // 2) // ROUND_TO * ROUND_TO
+        self._equations = after
         self._remember(cohort, size)
         return ANSWERED, size
 
@@ -89,8 +114,6 @@ class Gate:
         return {"applied": applied, "count": count if outcome == ANSWERED else None}
 
     def _remember(self, cohort, size):
-        if cohort in self._released:
-            return
         self._released.add(cohort)
         packed = cohort.to_bytes((cohort.bit_length() + 7) // 8, "big")
         self._ledger.execute("INSERT OR IGNORE INTO release VALUES (?, ?)", (packed, size))

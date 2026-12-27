@@ -1,6 +1,5 @@
-"""The web API. It can return counts, cleaning totals and names of codes, and nothing else."""
+"""The web API. It returns counts, cleaning totals, names of codes and build progress, never patient rows."""
 
-import json
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -12,12 +11,10 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import __version__
-from .cohort import everyone
-from .disclosure import MIN_COUNT
-from .errors import QuestionError
-from .pipeline import ATTACKS, open_gate, read_report
-from .question import RESEARCH_QUESTION, parse_question
-from .rules import RULES
+from .cohort import explain
+from .errors import ClinicalError, DatasetNotFound
+from .question import parse_question
+from .workspaces import DEFAULT, Workspaces, check_headers
 
 STATIC = Path(__file__).parent / "static"
 HEADERS = {
@@ -26,39 +23,6 @@ HEADERS = {
     "Referrer-Policy": "no-referrer",
     "Cache-Control": "no-store",
 }
-
-_CONCEPTS = """
-SELECT 'drug' AS kind, name AS code, name, NULL AS unit FROM first_event
-    WHERE kind = 'drug' GROUP BY name HAVING COUNT(*) >= :least
-UNION ALL
-SELECT 'diagnosis', code, concept.name, NULL FROM concept
-    WHERE kind = 'diagnosis' AND :least <=
-        (SELECT COUNT(*) FROM first_event WHERE first_event.kind = 'diagnosis' AND first_event.name = concept.code)
-UNION ALL
-SELECT 'lab', code, concept.name, concept.unit FROM concept
-    WHERE kind = 'lab' AND :least <=
-        (SELECT COUNT(DISTINCT pid) FROM lab WHERE lab.code = concept.code AND lab.value IS NOT NULL)
-ORDER BY 1, 3
-"""
-
-
-def _overview(output, dataset):
-    report = read_report(output)
-    rules = [effect | RULES[effect["rule"]]._asdict() for effect in report["rules"]]
-    attacks = Path(output) / ATTACKS
-    return {
-        "patients": len(everyone(dataset)),
-        "min_count": MIN_COUNT,
-        "version": __version__,
-        "files": report["files"],
-        "rules": sorted(rules, key=lambda rule: -rule["rows"]),
-        "seconds": report["seconds"],
-        "leak_scan": report["leak_scan"],
-        "dataset": report["dataset"],
-        "attacks": json.loads(attacks.read_text(encoding="utf-8")) if attacks.is_file() else [],
-        "research_question": RESEARCH_QUESTION,
-    }
-
 
 def _protect(app):
     """Local hosts only, strict headers, and one plain sentence for every bad request."""
@@ -71,45 +35,78 @@ def _protect(app):
             response.headers.update(HEADERS)
         return response
 
-    @app.exception_handler(QuestionError)
-    async def bad_question(_, err):
-        return JSONResponse({"detail": str(err)}, status_code=422)
+    @app.exception_handler(ClinicalError)
+    async def bad_request(_, err):
+        status = 404 if isinstance(err, DatasetNotFound) else 422
+        return JSONResponse({"detail": str(err), "problems": getattr(err, "problems", {})}, status_code=status)
 
     @app.exception_handler(RequestValidationError)
     async def unreadable_body(_, err):
-        return JSONResponse({"detail": "the question must be a JSON object"}, status_code=422)
+        return JSONResponse({"detail": "the request must be a JSON object"}, status_code=422)
 
 
-def create_app(output):
-    dataset, gate = open_gate(output)
-    # Codes held by fewer than 10 patients are left out, because listing one admits it exists.
-    concepts = [dict(zip(("kind", "code", "name", "unit"), row)) for row in dataset.execute(_CONCEPTS, {"least": MIN_COUNT})]
-    overview = _overview(output, dataset)
+def _question_routes(app, workspaces):
+    """Every route names its dataset, so two browser tabs can work on different ones."""
+
+    @app.get("/api/overview")
+    def get_overview(dataset: str = DEFAULT):
+        return workspaces.get(dataset).overview
+
+    @app.get("/api/concepts")
+    def get_concepts(dataset: str = DEFAULT):
+        return workspaces.get(dataset).concepts
+
+    @app.post("/api/count")
+    def count(question: Any = Body(), dataset: str = DEFAULT):
+        return workspaces.get(dataset).ask(parse_question(question))
+
+    @app.post("/api/breakdown")
+    def breakdown(question: Any = Body(), by: str = Body(), dataset: str = DEFAULT):
+        return workspaces.get(dataset).break_down(parse_question(question), by)
+
+    @app.post("/api/explain")
+    def get_sql(question: Any = Body()):
+        return explain(parse_question(question))
+
+    @app.get("/api/log")
+    def log(dataset: str = DEFAULT):
+        return workspaces.get(dataset).recent()
+
+
+def _dataset_routes(app, workspaces):
+    @app.get("/api/datasets")
+    def list_datasets():
+        return workspaces.list()
+
+    @app.post("/api/datasets/check")
+    def check(headers: Any = Body()):
+        return {"problems": check_headers(headers)}
+
+    @app.post("/api/datasets", status_code=201)
+    def create(name: Any = Body(), headers: Any = Body()):
+        return workspaces.create(name, headers)
+
+    @app.put("/api/datasets/{dataset}/files/{filename}")
+    async def receive(dataset: str, filename: str, request: Request):
+        return await workspaces.receive(dataset, filename, request.stream())
+
+    @app.delete("/api/datasets/{dataset}", status_code=204)
+    def delete(dataset: str):
+        workspaces.delete(dataset)
+
+
+def create_app(output, workspace_folder=None):
+    workspaces = Workspaces(workspace_folder or Path(output) / "workspaces", output)
 
     @asynccontextmanager
     async def lifespan(_):
         yield
-        gate.close()
-        dataset.close()
+        workspaces.close()
 
     app = FastAPI(title="Safecount", version=__version__, lifespan=lifespan)
     _protect(app)
-
-    @app.get("/api/overview")
-    def get_overview():
-        return overview
-
-    @app.get("/api/concepts")
-    def get_concepts():
-        return concepts
-
-    @app.post("/api/count")
-    def count(question: Any = Body()):
-        return gate.ask(parse_question(question))
-
-    @app.get("/api/log")
-    def log():
-        return gate.recent()
+    _question_routes(app, workspaces)
+    _dataset_routes(app, workspaces)
 
     @app.get("/")
     def page():

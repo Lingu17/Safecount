@@ -94,3 +94,16 @@ def test_key_question_uses_the_covering_index(site):
     plan = connection.execute("EXPLAIN QUERY PLAN SELECT DISTINCT pid FROM lab WHERE code = 'x' AND value > 1").fetchall()
     connection.close()
     assert "COVERING INDEX lab_by_code" in plan[0][3]
+
+
+@pytest.mark.parametrize("by", ["sex", "race", "age"])
+def test_breakdown_never_shows_a_small_group(site, by):
+    result = site[0].post("/api/breakdown", json={"question": RESEARCH_QUESTION, "by": by}).json()
+    assert result["groups"]
+    assert all(group["count"] is None or group["count"] >= 10 for group in result["groups"])
+
+
+@pytest.mark.parametrize("by, question", [("address", RESEARCH_QUESTION), ("age", {"criteria": [{"kind": "sex", "name": "F"}]})])
+def test_impossible_breakdowns_get_a_plain_error(site, by, question):
+    response = site[0].post("/api/breakdown", json={"question": question, "by": by})
+    assert response.status_code == 422 and "breakdown" in response.json()["detail"]

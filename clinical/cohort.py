@@ -3,6 +3,7 @@
 import sqlite3
 from pathlib import Path
 
+from .errors import QuestionError
 from .question import COMPARISONS
 
 # Event tables: (table, date column, how a name selects rows)
@@ -11,6 +12,7 @@ _EVENTS = {
     "drug": ("prescription", "start_date", "event.code IN (SELECT code FROM drug_ingredient WHERE ingredient = :name)"),
     "lab": ("lab", "taken_date", "event.code = :name"),
 }
+AGE_BANDS = (("Under 18", 0, 17), ("18 to 39", 18, 39), ("40 to 64", 40, 64), ("65 and over", 65, 90))
 _TIMING = {"before": "<", "after": ">"}
 
 
@@ -54,6 +56,18 @@ def _matching(connection, criterion, start):
     return _pids(connection, sql, parameters)
 
 
+def groups(connection, question, by):
+    """Return [(group name, everyone in that group)], the same names whatever the cohort holds."""
+    if by in ("sex", "race"):
+        names = [row[0] for row in connection.execute(f"SELECT DISTINCT {by} FROM patient WHERE {by} IS NOT NULL ORDER BY 1")]
+        return [(name, _pids(connection, f"SELECT pid FROM patient WHERE {by} = :name", {"name": name})) for name in names]
+    if by != "age":
+        raise QuestionError("a breakdown must be by sex, race or age")
+    if question.start is None:
+        raise QuestionError("an age breakdown needs a starting drug or diagnosis, because age is counted from it")
+    return [(name, _started(connection, question.start, low, high)) for name, low, high in AGE_BANDS]
+
+
 def funnel(connection, question):
     """Return [(what was applied, patients still matching)], from everyone to the final cohort."""
     cohort = everyone(connection)
@@ -70,3 +84,21 @@ def funnel(connection, question):
         cohort = cohort - matching if criterion.exclude else cohort & matching
         steps.append((index, cohort))
     return steps
+
+
+class _Recorder:
+    """Stands in for the dataset: notes each query and finds nobody."""
+
+    def __init__(self):
+        self.queries = []
+
+    def execute(self, sql, parameters):
+        self.queries.append({"sql": sql, "parameters": parameters})
+        return []
+
+
+def explain(question):
+    """Return the exact SQL a question runs, without touching any patient."""
+    recorder = _Recorder()
+    funnel(recorder, question)
+    return recorder.queries

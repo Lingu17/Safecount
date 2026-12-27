@@ -1,131 +1,187 @@
-import { Builder } from "./builder.js";
-import { el, number, request, table } from "./dom.js";
+import { drawAnswer, qualityFacts } from "./answer.js";
+import { Datasets } from "./datasets.js";
+import { capital, clearFailure, download, el, number, pill, request, showFailure, skeleton, table } from "./dom.js";
+import { choices, Editor } from "./editor.js";
+import { Library } from "./library.js";
+import { Words } from "./words.js";
 
 const find = (id) => document.getElementById(id);
-const VIEWS = ["ask", "quality", "safety", "log"];
-let builder;
-let overview;
+const VIEWS = { ask: "Ask a question", quality: "Data quality", safety: "Safety", log: "Question log", datasets: "Datasets", empty: "Get started" };
+const REMEMBERED = "safecount.dataset";
+const ACTION_KINDS = { rejected: "bad", removed: "held" };
 
-function fail(error) {
-  find("failure").textContent = error.message;
-  find("failure").hidden = false;
+let current = null; // { id, overview, words } of the dataset on screen
+let editor;
+let library;
+let datasets;
+
+function clearAnswer() {
+  clearFailure();
+  find("answer").replaceChildren(el("div", { class: "card waiting" }, "Count patients to see the result and each step that led to it."));
 }
 
 function showView() {
   const wanted = location.hash.slice(1);
-  const view = VIEWS.includes(wanted) ? wanted : "ask";
-  for (const name of VIEWS) find(`view-${name}`).hidden = name !== view;
+  let view = wanted in VIEWS ? wanted : "ask";
+  if (!current && view !== "datasets") view = "empty";
+  for (const name of Object.keys(VIEWS)) find(`view-${name}`).hidden = name !== view;
   for (const link of document.querySelectorAll("nav a")) {
     if (link.hash === `#${view}`) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
+  find("crumb").textContent = VIEWS[view];
   scrollTo(0, 0);
-  if (view === "log") showLog().catch(fail);
+  if (view === "log") showLog().catch(showFailure);
 }
 
-function bar(share) {
-  const space = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(space, "svg");
-  svg.setAttribute("class", "track");
-  svg.setAttribute("aria-hidden", "true");
-  const rect = document.createElementNS(space, "rect");
-  rect.setAttribute("width", `${Math.max(share * 100, 0.5)}%`);
-  rect.setAttribute("height", "8");
-  rect.setAttribute("rx", "2");
-  svg.append(rect);
-  return svg;
-}
-
-function showAnswer(question, result) {
-  const { outcome, count } = result;
-  const headline = { answered: () => number(count), rounded: () => `≈ ${number(count)}`, refused: () => "Withheld" }[outcome]();
-  const last = question.criteria.length - 1;
-  const finalStep = { applied: last >= 0 ? last : "start", count, outcome };
-  const steps = outcome === "refused" ? [] : [...result.steps, finalStep];
-  const shown = steps.filter((step) => step.applied !== "everyone");
-  const widest = Math.max(1, ...shown.map((step) => step.count ?? 0));
-  const items = shown.map((step) => el("li", {},
-    el("div", { class: "step" }, el("span", {}, builder.describe(question, step.applied)),
-      el("b", {}, step.count == null ? "withheld" : `${step.outcome === "rounded" ? "≈ " : ""}${number(step.count)}`)),
-    step.count == null ? null : bar(step.count / widest)));
-  const path = items.length ? el("ol", {}, ...items)
-    : el("p", { class: "empty" }, "The steps are hidden too, because they could reveal the count. Try a wider value or remove a condition.");
-  const save = el("button", { type: "button", on: { click: () => download(question) } }, "Download question");
-  find("answer").replaceChildren(
-    el("div", { class: "result" },
-      el("div", { class: `total ${outcome}` }, el("strong", {}, headline),
-        el("p", {}, result.message ?? `of ${number(overview.patients)} patients in the dataset`)),
-      el("div", { class: "path" }, path)),
-    el("div", { class: "receipt" }, el("span", {}, "Receipt ", el("code", {}, result.receipt.id),
-      ". The same question, data and code always give this receipt."), save));
-}
-
-function download(question) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(question, null, 2)], { type: "application/json" }));
-  el("a", { href: url, download: "question.json" }).click();
-  URL.revokeObjectURL(url);
+function changeView() {
+  clearFailure();
+  showView();
+  if (location.hash === "#datasets") datasets.refresh();
 }
 
 async function ask(event) {
   event.preventDefault();
   const button = event.target.querySelector("[type=submit]");
-  const question = structuredClone(builder.question);
-  find("failure").hidden = true;
+  const question = structuredClone(editor.question);
+  const dataset = current;
+  clearAnswer();
   button.disabled = true;
   try {
-    showAnswer(question, await request("/api/count", question));
+    const result = await request(`/api/count?dataset=${dataset.id}`, { body: question });
+    // Drop the answer if the question or dataset changed while it was being counted.
+    if (dataset !== current || JSON.stringify(question) !== JSON.stringify(editor.question)) return;
+    drawAnswer(find("answer"), { question, result, words: dataset.words, dataset, breakdowns: {}, fail: showFailure });
   } catch (error) {
-    find("answer").replaceChildren();
-    fail(error);
+    showFailure(error);
   } finally {
     button.disabled = false;
   }
 }
 
-function showQuality() {
-  table(find("files"), [["File"], ["Rows read", "number"], ["Stored", "number"], ["Rejected or removed", "number"]],
-    Object.entries(overview.files).map(([name, total]) => [`${name}.csv`, number(total.read), number(total.stored), number(total.rejected)]));
-  table(find("rules"), [["Rows", "number"], ["Rule and reason"], ["File"], ["Result"]],
-    overview.rules.map((rule) => [number(rule.rows), [rule.title, el("small", {}, rule.why)], rule.source,
-      el("span", { class: "tag" }, rule.action)]));
+function openQuestion(question) {
+  editor.load(question);
+  clearAnswer();
+  location.hash = "ask";
 }
 
-function showSafety() {
-  const { values_checked: checked, found } = overview.leak_scan;
-  find("scan").textContent = `After every build, ${number(checked)} stored values are compared with every original name, address and ID number. ${found} were found. One match would stop the dataset being published.`;
+function showRules(action) {
+  const rules = current.overview.rules.filter((rule) => action === "all" || rule.action === action);
+  table(find("rules"), [["Rows", "number"], ["Rule and reason"], ["File"], ["Result"]],
+    rules.map((rule) => [number(rule.rows), [rule.title, el("small", {}, rule.why)], rule.source, pill(rule.action, ACTION_KINDS[rule.action])]),
+    "No rule had to change anything.");
+}
+
+function showQuality({ files, rules }) {
+  table(find("files"), [["File"], ["Rows read", "number"], ["Stored", "number"], ["Rejected or removed", "number"]],
+    Object.entries(files).map(([name, total]) => [`${name}.csv`, number(total.read), number(total.stored), number(total.rejected)]));
+  const actions = [...new Set(rules.map((rule) => rule.action))];
+  const options = [["all", "All"], ...actions.map((action) => [action, capital(action)])];
+  find("actions-filter").replaceChildren(choices("Show rules that were", options, "all", showRules));
+  showRules("all");
+}
+
+function showSafety({ leak_scan: { values_checked: checked, found }, attacks }) {
+  find("scan").textContent = `Before this dataset was published, ${number(checked)} stored values were compared with every original name, address and ID number. ${found} were found. One match would have stopped it.`;
   table(find("attacks"), [["Attack"], ["Response"], ["Result"]],
-    overview.attacks.map((attack) => [attack.attack, attack.response,
-      el("span", { class: attack.passed ? "tag" : "tag bad" }, attack.passed ? "Handled" : "Got through")]),
-    "Not run yet. Run: python -m clinical stress --data <folder>");
+    attacks.map((attack) => [attack.attack, attack.response, attack.passed ? pill("Handled", "good") : pill("Got through", "bad")]),
+    "The attack suite runs from the command line, on a folder of raw files: python -m clinical stress --data <folder>");
+}
+
+function showTrust({ patients, files, leak_scan, min_count: least }) {
+  const rows = Object.values(files).reduce((sum, total) => sum + total.read, 0);
+  const short = rows < 1e6 ? number(rows) : `${(rows / 1e6).toFixed(2)}M`;
+  find("trust").replaceChildren(...[[`${number(patients)} patients`], [`${short} rows`], [`${leak_scan.found} leaks`, leak_scan.found ? "bad" : "good"],
+    [`k=${least} protected`]].map(([text, kind]) => el("li", { class: `pill ${kind ?? ""}` }, text)));
 }
 
 async function showLog() {
-  const names = { answered: "Exact count", rounded: "Rounded", refused: "Withheld" };
-  table(find("history"), [["Asked"], ["Question"], ["Outcome"]],
-    (await request("/api/log")).map((entry) => [new Date(entry.asked_at).toLocaleString(), builder.sentence(entry.question),
-      el("span", { class: entry.outcome === "answered" ? "tag" : "tag held" }, names[entry.outcome])]),
+  const outcomes = { answered: ["Exact count", "good"], rounded: ["Rounded", "held"], refused: ["Withheld", "held"], "broken down": ["Broken down"] };
+  const { id, words } = current;
+  skeleton(find("history"));
+  let entries = [];
+  try {
+    entries = await request(`/api/log?dataset=${id}`);
+  } catch (error) {
+    find("history").replaceChildren();
+    throw error;
+  }
+  if (id !== current?.id) return;
+  table(find("history"), [["Asked", "time"], ["Question"], ["Outcome"]],
+    entries.map((entry) => [new Date(entry.asked_at).toLocaleString(), words.title(entry.question), pill(...outcomes[entry.outcome])]),
     "No questions yet.");
 }
 
-async function main() {
-  const [facts, concepts] = await Promise.all([request("/api/overview"), request("/api/concepts")]);
-  overview = facts;
-  builder = new Builder(find("clauses"), concepts);
-  builder.load(overview.research_question);
-  find("version").textContent = `Version ${overview.version}, dataset ${overview.dataset.slice(0, 12)}.`;
-  find("question").addEventListener("submit", ask);
-  // An answer belongs to the question that was asked, so any edit clears it.
-  for (const event of ["input", "click"]) {
-    find("question").addEventListener(event, (e) => {
-      if (event === "input" || e.target.closest("button[type=button]")) find("answer").replaceChildren();
-    });
+function showSwitcher(list) {
+  const ready = list.filter((dataset) => dataset.status === "ready");
+  find("switcher-list").replaceChildren(...ready.map((dataset) => el("button", {
+    type: "button", "aria-current": dataset.id === current?.id ? "true" : null, on: { click: () => openDataset(dataset.id) },
+  }, el("span", {}, dataset.name), el("small", {}, number(dataset.patients)))));
+  find("switcher").hidden = !ready.length;
+  if (current && !ready.some((dataset) => dataset.id === current.id)) loadDataset(ready[0]?.id).catch(showFailure);
+}
+
+async function openDataset(id) {
+  find("switcher-list").hidePopover();
+  try {
+    await loadDataset(id);
+  } catch (error) {
+    showFailure(error);
   }
-  find("reset").addEventListener("click", () => builder.load(overview.research_question));
-  for (const button of document.querySelectorAll("[data-add]")) button.addEventListener("click", () => builder.add(button.dataset.add));
-  showQuality();
-  showSafety();
-  addEventListener("hashchange", showView);
+}
+
+async function loadDataset(id) {
+  if (!id) {
+    current = null;
+    find("trust").replaceChildren();
+    find("version").textContent = "";
+    find("library").replaceChildren();
+    showView();
+    return;
+  }
+  for (const name of ["files", "rules", "attacks"]) skeleton(find(name));
+  const [overview, concepts] = await Promise.all([request(`/api/overview?dataset=${id}`), request(`/api/concepts?dataset=${id}`)]);
+  current = { id, overview, words: new Words(concepts) };
+  localStorage.setItem(REMEMBERED, id);
+  editor.words = current.words;
+  editor.load(editor.question ?? overview.research_question);
+  library ??= new Library(find("library"), current.words, overview.research_question, openQuestion);
+  library.words = current.words;
+  library.render();
+  find("switcher-name").textContent = overview.name;
+  find("version").textContent = `v${overview.version} · ${overview.dataset.slice(0, 8)}`;
+  clearAnswer();
+  showTrust(overview);
+  showQuality(overview);
+  showSafety(overview);
+  showSwitcher(datasets.list);
   showView();
 }
 
-main().catch(fail);
+async function start() {
+  await datasets.load();
+  datasets.refresh(true);
+  const ready = datasets.list.filter((dataset) => dataset.status === "ready").map((dataset) => dataset.id);
+  const remembered = localStorage.getItem(REMEMBERED);
+  await loadDataset(ready.includes(remembered) ? remembered : ready[0]);
+}
+
+function main() {
+  editor = new Editor(find("sentence"), find("editor"), null, clearAnswer);
+  datasets = new Datasets(async (id) => {
+    await openDataset(id);
+    location.hash = "ask";
+  }, showSwitcher);
+  find("question").addEventListener("submit", ask);
+  find("save").addEventListener("click", () => library.save(editor.question));
+  find("quality-report").addEventListener("click", () => download("data-quality-report.json", qualityFacts(current.overview)));
+  find("switcher-list").addEventListener("toggle", (event) => {
+    const { left, bottom } = find("switcher").getBoundingClientRect();
+    if (event.newState === "open") Object.assign(event.target.style, { left: `${Math.min(left, innerWidth - 292)}px`, top: `${bottom + scrollY + 4}px` });
+  });
+  addEventListener("hashchange", changeView);
+  const attempt = () => start().catch((error) => showFailure(error, attempt));
+  attempt();
+}
+
+main();
