@@ -124,21 +124,21 @@ export class Datasets {
     const shown = this.list.filter((dataset) => dataset.status === "failed" || BUSY.includes(dataset.status) || this.followed.has(dataset.id));
     find("builds").replaceChildren(...shown.map((dataset) => this.build(dataset)));
     const ready = this.list.filter((dataset) => dataset.status === "ready");
-    table(find("datasets"), [["Name"], ["Patients", "number"], ["Rows read", "number"], ["Main answer"], ["Added", "time"], ["", "end"]],
+    table(find("dataset-list"), [["Name"], ["Patients", "number"], ["Rows read", "number"], ["Main answer"], ["Added", "time"], ["", "end"]],
       ready.map((dataset) => [dataset.name, number(dataset.patients), number(total(dataset.rows)), this.check(dataset),
         dataset.created_at ? new Date(dataset.created_at).toLocaleString() : "Command line", this.buttons(dataset)]),
       "No datasets yet. Add one below.");
   }
 
   check({ verified }) {
-    if (verified == null) return pill("not checked", "held");
-    return verified ? pill("matches raw files", "good") : pill("differs from raw files", "held");
+    if (verified == null) return pill("not checked");
+    return verified ? pill("matches raw files", "good") : pill("differs from raw files", "bad");
   }
 
   build(dataset) {
     const { name, status, error } = dataset;
     const kinds = { ready: "good", failed: "bad" };
-    return el("div", { class: "card build" },
+    return el("div", { class: "build" },
       el("div", { class: "heading" }, el("div", {}, el("b", {}, name), " ", pill(capital(status), kinds[status] ?? "busy")), this.buttons(dataset)),
       stageList(dataset), error ? el("p", {}, error) : null);
   }

@@ -33,6 +33,8 @@ def test_wrong_files_are_explained_and_block_the_upload(site, page, folder, tmp_
 
 def test_upload_switch_export_and_delete(site, page, folder):
     page.goto(f"{site[0]}/#datasets")
+    playwright.expect(page.get_by_role("heading", level=1)).to_be_in_viewport(ratio=1)
+    assert page.evaluate("scrollY") == 0
     page.get_by_label("Dataset name").fill("Second study")
     choose(page, sorted(folder.glob("*.csv")))
     page.get_by_role("button", name="Upload and process").click()
@@ -54,7 +56,7 @@ def test_upload_switch_export_and_delete(site, page, folder):
     playwright.expect(page.locator(".total strong")).to_have_text(str(site[1]))
 
     page.get_by_role("link", name="Datasets").click()
-    row = page.locator("#datasets")
+    row = page.locator("#dataset-list")
     row.get_by_role("button", name="Delete Second study").click()
     row.get_by_role("button", name="Confirm delete Second study").click()
     playwright.expect(row.get_by_text("Second study")).to_have_count(0)
@@ -79,4 +81,39 @@ def test_desktop_sizes_fit_without_scrolling(site, page, width, height):
     page.get_by_role("button", name="Count patients").click()
     page.locator(".total strong").wait_for()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight")
-    assert page.locator("#sentence").bounding_box()["height"] < 60
+
+
+@pytest.mark.parametrize("width", [360, 984, 1280])
+def test_start_page_offers_questions_and_the_band_shows_them(site, page, width):
+    page.set_viewport_size({"width": width, "height": 800})
+    page.goto(site[0])
+    playwright.expect(page.locator(".everyone strong")).to_have_text("300")
+    band = page.locator("#sentence").bounding_box()
+    assert width < 900 or band["height"] < 110, "the main question must stay on one row"
+    page.locator(".topics").get_by_role("button", name="Started metformin").click()
+    playwright.expect(page.locator("#sentence .print b")).to_have_text(["metformin", "any age", "Add a condition"])
+    # A screen reader hears one sentence, without the printed labels.
+    playwright.expect(page.locator("#sentence")).to_have_accessible_name("How many patients started metformin at any age add a condition")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.get_by_role("button", name="Count patients").click()
+    page.locator(".total strong").wait_for()
+    playwright.expect(page.locator(".welcome")).to_have_count(0)
+    assert page.problems == []
+
+
+@pytest.mark.parametrize("width", [360, 1280, 1920])
+def test_home_page_explains_and_leads_to_the_app(site, page, width):
+    page.set_viewport_size({"width": width, "height": 800})
+    page.goto(site[0])
+    page.get_by_role("link", name="Safecount").click()
+    playwright.expect(page.get_by_role("heading", level=1)).to_have_text("Count patients. Reveal no one.")
+    playwright.expect(page.locator("#readout")).to_have_text("66")
+    page.get_by_role("button", name="above 9.4%").click()
+    playwright.expect(page.locator("#readout")).to_have_text("Withheld")
+    playwright.expect(page.locator("#cover")).to_be_visible()
+    # Covered or not, the drawing behind the plaster must not mark the small group.
+    assert page.locator("#crowd .chosen-people").get_attribute("d") == ""
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.get_by_role("link", name="Ask a question").first.click()
+    playwright.expect(page.get_by_role("button", name="Count patients")).to_be_visible()
+    assert page.problems == []

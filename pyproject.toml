@@ -1,6 +1,6 @@
 [project]
 name = "safecount"
-version = "1.2.0"
+version = "1.3.0"
 description = "Turns raw patient CSV files into a private dataset that only answers with safe counts"
 requires-python = ">=3.12"
 

@@ -12,3 +12,7 @@
 - 2026-12-27: Stream uploads as raw request bodies over multipart forms. No extra package is needed.
 - 2026-12-27: One background build at a time over several. Memory use stays flat and the page stays usable.
 - 2026-12-27: Name the dataset in every request over one active dataset on the server. Two browser tabs cannot disturb each other.
+- 2026-12-27: Round when a count cannot be proved safe in time, over answering it exactly. A lost exact number is better than a leaked person.
+- 2026-12-27: Eliminate large cells first in the equation solver, over searching every equation. The search then has few equations left to combine.
+- 2026-12-27: Home page at /home over replacing the app at /. Existing links and tests keep working.
+- 2026-12-27: Stop the server after 3 seconds even if a browser connection is still open, over waiting for it. An abandoned tab could block shutdown forever.

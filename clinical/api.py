@@ -112,5 +112,9 @@ def create_app(output, workspace_folder=None):
     def page():
         return FileResponse(STATIC / "index.html")
 
+    @app.get("/home")
+    def home():
+        return FileResponse(STATIC / "home.html")
+
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     return app

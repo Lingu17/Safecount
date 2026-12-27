@@ -20,7 +20,7 @@ python -m clinical stress --data path/to/folder        # plant 10 bad rows, make
 python -m clinical ask questions/early_hypertension.json
 pip install -r requirements.txt
 python tools/audit.py --data path/to/folder            # compare 1,500 random questions with the raw files
-python -m clinical serve                               # web interface at http://127.0.0.1:8000
+python -m clinical serve                               # home page at http://127.0.0.1:8000/home
 ```
 
 ## Add your own dataset in the browser
@@ -53,9 +53,9 @@ Measured on a Windows 11 laptop with Python 3.14.
 | Random questions compared with the raw files | 3,000, with 0 different answers |
 | Finding matching patients | about 5 ms per question |
 | Full dataset uploaded in the browser (341 MB) | ready in 43 seconds, same answer |
-| Privacy check after 200 earlier questions | about 134 ms |
+| Privacy check | about 15 ms over the first 50 questions, about 150 ms by the 200th |
 | Attacks handled | 16 of 16 |
-| Automated tests | 182 passing |
+| Automated tests | 198 passing |
 
 ## How it fits together
 
@@ -83,8 +83,8 @@ Measured on a Windows 11 laptop with Python 3.14.
 ## 60-second demo
 
 1. Run `python -m clinical run --data ...`. Point at the row totals, the leak scan and **66, confirmed**.
-2. Open the web page and press **Count patients**. Same 66, with the path that led there. Break it down by age: the small groups are withheld.
-3. Select the underlined HbA1c part and change "above" to "at least". The answer becomes **≈ 70**: the exact number would expose a group of fewer than 10 people.
+2. Open the home page and press **above 9.4%** to see the plaster cover a small group. Then open the app and press **Count patients**. Same 66, with the path that led there. Break it down by age: the small groups are withheld.
+3. Select the HbA1c field on the wristband and change "above" to "at least". The answer becomes **≈ 70**: the exact number would expose a group of fewer than 10 people.
 4. Change 5.7 to 9.4. The count is withheld, and nobody can tell 0 from 9.
 5. Open **Safety** and show the 16 attacks. Open **Datasets** to show that anyone can add their own files.
 

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Safecount: count patients, reveal no one</title>
+<meta name="description" content="Safecount turns raw patient files into a private dataset that researchers can count but never look inside.">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/theme.css">
+<link rel="stylesheet" href="/static/home.css">
+<script type="module" src="/static/home.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="masthead">
+  <a class="brand" href="/home"><img src="/static/icon.svg" alt="" width="34" height="34">Safecount</a>
+  <nav aria-label="On this page"><a href="#journey">One row’s journey</a><a href="#count">How a count is made</a><a href="#ten">The rule of ten</a><a href="#architecture">Architecture</a></nav>
+  <a class="button primary" href="/#ask">Open the app</a>
+</header>
+<main id="main">
+  <section class="hero">
+    <div class="wide pitch">
+      <h1>Count patients. Reveal no one.</h1>
+      <div>
+        <p>Researchers need to know how many. They never need to know who. Safecount turns raw hospital files into a dataset that answers the first question and refuses the second.</p>
+        <p class="buttons"><a class="button primary" href="/#ask">Ask a question</a><a class="button" href="/#datasets">Add your own data</a></p>
+      </div>
+    </div>
+    <div class="wide stage">
+      <div class="controls" role="group" aria-label="Narrow the group">
+        <button type="button" data-chosen="215" aria-pressed="false">Started metformin</button>
+        <button type="button" data-chosen="66" aria-pressed="true">and later had HbA1c above 5.7%</button>
+        <button type="button" data-chosen="" aria-pressed="false">and later had HbA1c above 9.4%</button>
+      </div>
+      <p class="readout" aria-live="polite"><strong id="readout">66</strong> <span id="readout-note">of 215 patients. Each figure is one of them.</span></p>
+      <div class="scene"><div id="crowd"></div><div id="cover" class="plaster cover">Fewer than 10. Nobody sees the number.</div></div>
+    </div>
+  </section>
+
+  <section id="journey" class="wide block">
+    <h2>One row’s journey</h2>
+    <p class="intro">A prescription arrives with a name, a birthday and an exact time. This is what is left when it is stored. The person here is made up.</p>
+    <div class="scroll"><table class="journey">
+      <thead><tr><th scope="col">In the hospital file</th><th scope="col">In Safecount</th><th scope="col">Why</th></tr></thead>
+      <tbody>
+        <tr><td>Avery Stone, 12 Quarry Lane</td><td><span class="plaster small">made-up ID</span></td><td>Scrambled with a secret key, so it is stable but cannot be worked backwards.</td></tr>
+        <tr><td>Born 20 May 1970</td><td>Aged 43 at this event</td><td>Age is worked out first. The birthday is then thrown away.</td></tr>
+        <tr><td>2 March 2014, 08:00</td><td>17 November 2013</td><td>All of one patient’s dates move together, so the time between events stays exact.</td></tr>
+        <tr><td>24 HR Metformin hydrochloride 500 MG Extended Release Oral Tablet</td><td>metformin</td><td>One drug, one name, whatever the brand or dose.</td></tr>
+        <tr><td>Total protein 68 g/dL</td><td>68 g/L</td><td>68 g/dL is impossible in a living person. The label was wrong on thousands of rows.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="count" class="tint">
+    <div class="wide block">
+      <h2>How a count is made</h2>
+      <p class="intro">The question: how many adults with type 2 diabetes had an HbA1c above 5.7% after starting metformin? Every condition removes people from the group before it.</p>
+      <ol class="sieve">
+        <li><b>3,539</b><div class="bar" data-share="100"></div><p><strong>Everyone in the data</strong> after repeats and impossible rows are removed.</p></li>
+        <li><b>215</b><div class="bar" data-share="6.1"></div><p><strong>Started metformin.</strong> The earliest start date counts, not the latest refill.</p></li>
+        <li><b>215</b><div class="bar" data-share="6.1"></div><p><strong>Aged 18 or over</strong> on that exact day, birthdays included.</p></li>
+        <li><b>215</b><div class="bar" data-share="6.1"></div><p><strong>With type 2 diabetes,</strong> matched by its medical code, not by its name.</p></li>
+        <li><b>66</b><div class="bar" data-share="1.9"></div><p><strong>HbA1c above 5.7% on a later day.</strong> A test on the same day does not count.</p></li>
+      </ol>
+      <div class="proof">
+        <h3>Small mistakes give different answers</h3>
+        <dl>
+          <div><dt>70</dt><dd>if tests on the same day are counted</dd></div>
+          <div><dt>68</dt><dd>if exactly 5.7% is counted as above</dd></div>
+          <div class="right"><dt>66</dt><dd>the right answer, found again by a second program that reads the raw files and shares no code</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section id="ten" class="wide block">
+    <h2>The rule of ten</h2>
+    <p class="intro">A small number can point at a person. So every number passes one gate, and the gate has two rules.</p>
+    <div class="rules">
+      <div>
+        <h3>Fewer than ten is covered</h3>
+        <p>Zero and nine look exactly the same from outside. Even the refusal gives nothing away.</p>
+        <div class="pairs"><div id="nine"></div><span class="plaster">withheld</span><div id="twelve"></div><b>12</b></div>
+      </div>
+      <div>
+        <h3>It remembers what it already told you</h3>
+        <p>Two safe answers can expose someone when you subtract them. The gate treats every answer as an equation, and rounds any count that would let you solve for a small group.</p>
+        <p class="sum"><span>68</span> − <span>66</span> = <span class="plaster">2 people</span></p>
+        <p class="after">So after answering 66, Safecount answers <strong>≈ 70</strong>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="architecture" class="tint">
+    <div class="wide block">
+      <h2>Architecture</h2>
+      <p class="intro">Identities stay on the left of the plaster. Reading, cleaning and scrambling happen in one pass, row by row, so an original name is never written to the database.</p>
+      <div class="map">
+        <div class="place"><h3>Raw files</h3><p>Patients, conditions, medications and observations. Erased after a browser upload.</p><code>4 CSV files</code></div>
+        <div class="place"><h3>Build</h3><p>Checks each row, repairs units, makes IDs and shifts dates. Every rejected row gets a reason.</p><code>ingest.py</code><code>normalize.py</code><code>privacy.py</code></div>
+        <div class="wall"><span class="plaster">No names past here</span></div>
+        <div class="place"><h3>Dataset</h3><p>One SQLite file each, opened read-only. Published only if the leak scan finds nothing.</p><code>store.py</code><code>workspaces.py</code></div>
+        <div class="place"><h3>Gate</h3><p>Finds the matching people, then decides which numbers may leave.</p><code>cohort.py</code><code>disclosure.py</code><code>equations.py</code></div>
+        <div class="place"><h3>You</h3><p>A count, the steps behind it, and a receipt so anyone can repeat it.</p><code>api.py</code></div>
+      </div>
+      <p class="aside">Beside this path, a second program answers the main question straight from the raw files. The two answers are compared after every build.</p>
+    </div>
+  </section>
+
+  <section class="wide block checks">
+    <h2>We tried to break it</h2>
+    <ul>
+      <li><strong>16</strong> planted bad rows and attacks, all caught</li>
+      <li><strong>6,000</strong> random questions checked against the raw files, no differences</li>
+      <li><strong>458,277</strong> stored values searched for names and ID numbers, none found</li>
+    </ul>
+    <p>It has limits too. There are no logins yet, so it runs only on your own computer, and after many overlapping questions more answers are rounded.</p>
+    <p class="buttons"><a class="button primary" href="/#ask">Ask a question</a></p>
+  </section>
+</main>
+<footer class="wide">Results on this page come from the Coherent Data Set, MITRE, CC BY 4.0. All of its patients are synthetic.</footer>
+</body>
+</html>

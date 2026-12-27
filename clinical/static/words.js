@@ -52,6 +52,21 @@ export class Words {
       .filter((part) => part !== "" && part != null).join(" ");
   }
 
+  // The same part as printed on the band: what kind of field it is, its value, and when it applies.
+  printed(question, key) {
+    const { start, criteria } = question;
+    if (key === "start") {
+      if (!start) return ["Group", "Everyone"];
+      return [start.kind === "drug" ? "Started" : "First diagnosed with", this.name(start.kind, start.name)];
+    }
+    if (key === "age") return [start.kind === "drug" ? "Age at start" : "Age at diagnosis", this.age(start).replace(/^(aged|at) /, "")];
+    const { kind, name, when, exclude } = criteria[key];
+    const label = { diagnosis: ["Diagnosis", "Without diagnosis"], drug: ["Prescribed", "Never prescribed"], lab: ["Lab result", "Without lab result"],
+      sex: ["Sex", "Sex is not"] }[kind][exclude ? 1 : 0];
+    const value = this.criterion({ ...criteria[key], when: null }, start).slice(HAS[kind][exclude ? 1 : 0].length + 1);
+    return [label, kind === "sex" ? this.name(kind, name) : value, this.timing(when, start)];
+  }
+
   step(question, applied) {
     const text = applied === "start" ? this.start(question.start)
       : applied === "age" ? this.age(question.start) : this.criterion(question.criteria[applied], question.start);

@@ -18,8 +18,8 @@
 - Answers slow down while a dataset is being built: about 100 ms, and up to 1.4 seconds.
 - Erasing deletes files normally. It does not overwrite the disk.
 - The attack suite runs only from the command line, because uploaded files are erased.
-- The equation check looks at each solved equation, not at every possible sum of them. A small group that appears only after adding several solved equations could be missed.
-- The check slows as questions build up: about 134 ms after 200 questions.
+- The gate searches every sum of its equations that could describe a small group. If the search runs too long, it rounds the answer instead of taking a risk. The first 50 test questions were unaffected. Over 200 overlapping ones, exact answers fell from about 120 to about 85.
+- The check slows as questions build up: about 150 ms after 200 questions.
 - Rounding admits that a close earlier cohort exists.
 - A surname without digits is caught only next to a first name, since "Brown" is also a colour in the results.
 - Shifted dates cannot answer seasonal questions.
@@ -36,8 +36,9 @@
 - The report claimed rows were "kept and flagged" when they were only counted. The wording was corrected.
 - The page left an old answer visible after the question was edited. Editing now clears it.
 - The first privacy gate compared only pairs of counts, so three overlapping counts could reveal a small group. The equation check was added, with a separately written solver testing it.
+- The equation check itself still missed groups that appeared only after adding several equations. An automated review pointed this out, and trying every sum on small random cases found 91 leaks in 4,000 sequences. The search now finds all of them.
 - One idea for finding repeated rows faster missed 58 of the 1,249 repeats. It was measured and dropped.
-- The first page was a form of long dropdown lists. It was rebuilt around an editable sentence with search.
+- The first pages looked like a generic template. The final design uses one idea throughout: a pink plaster always means something is hidden.
 - The dataset list first said "checked by run command" without knowing the result. The run now saves the comparison, and the page shows it.
 - Deleting a dataset at the moment its build finished could have left its file behind. Both steps now share one lock.
 - Tests exposed a crash when a code's only row was rejected, a lab value of infinity being accepted, and an unclear error for an empty question. All three were fixed.

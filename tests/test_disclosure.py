@@ -8,6 +8,7 @@ from itertools import combinations
 import pytest
 
 from clinical import disclosure
+from clinical.equations import PRIME, Equations
 from clinical.question import RESEARCH_QUESTION, parse_question
 
 
@@ -155,3 +156,50 @@ def test_no_small_cell_can_be_solved_from_every_answer_together(seed, monkeypatc
     small = [cell for cell in cells.values() if len(cell) < disclosure.MIN_COUNT]
     assert small and len(set(exact)) > 2
     assert not any(_solvable(cell, set(exact), size) for cell in small)
+
+
+def _exposed_by_any_sum(equations):
+    """Try every subset of rows, with none of the shortcuts the real search takes."""
+    for size in range(1, len(equations.rows) + 1):
+        for rows in combinations(equations.rows, size):
+            total = [sum(column) % PRIME for column in zip(*rows)]
+            people = sum(cell.bit_count() for value, cell in zip(total, equations.cells) if value)
+            if max(total) == 1 and people < disclosure.MIN_COUNT:
+                return True
+    return False
+
+
+def _cells(sizes):
+    cells, used = [], 0
+    for size in sizes:
+        cells.append(((1 << size) - 1) << used)
+        used += size
+    return cells
+
+
+def test_a_small_group_hidden_in_a_sum_of_equations_is_found():
+    """Each solved equation looks harmless alone, but two of them add up to a group of 3."""
+    cells = _cells([1, 15, 2, 15, 15])
+    equations = Equations(sum(cells), disclosure.MIN_COUNT)
+    for members in (range(5), (0, 1, 2), (0, 4), (1, 3, 4)):
+        equations = equations.with_count(sum(cells[index] for index in members))
+    assert _exposed_by_any_sum(equations)
+    assert equations.expose_a_small_group()
+
+
+@pytest.mark.parametrize("seed", range(8))
+def test_search_agrees_with_trying_every_sum(seed):
+    rng = random.Random(seed)
+    for _ in range(100):
+        cells = _cells(rng.choice([1, 2, 3, 4, 12, 15]) for _ in range(rng.randint(5, 8)))
+        equations = Equations(sum(cells), disclosure.MIN_COUNT).with_count(sum(cells))
+        for _ in range(rng.randint(2, 6)):
+            equations = equations.with_count(sum(cell for cell in cells if rng.random() < 0.5))
+        assert equations.expose_a_small_group() == _exposed_by_any_sum(equations)
+
+
+def test_a_search_that_is_too_long_counts_as_exposed(monkeypatch):
+    cells = _cells([1, 15, 2, 15, 15])
+    equations = Equations(sum(cells), disclosure.MIN_COUNT).with_count(cells[2])
+    monkeypatch.setattr("clinical.equations.SEARCH_LIMIT", 0)
+    assert equations.expose_a_small_group()

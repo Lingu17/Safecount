@@ -4,11 +4,12 @@ import { capital, clearFailure, download, el, number, pill, request, showFailure
 import { choices, Editor } from "./editor.js";
 import { Library } from "./library.js";
 import { Words } from "./words.js";
+import { welcome } from "./welcome.js";
 
 const find = (id) => document.getElementById(id);
-const VIEWS = { ask: "Ask a question", quality: "Data quality", safety: "Safety", log: "Question log", datasets: "Datasets", empty: "Get started" };
+const VIEWS = ["ask", "quality", "safety", "log", "datasets", "empty"];
 const REMEMBERED = "safecount.dataset";
-const ACTION_KINDS = { rejected: "bad", removed: "held" };
+const ACTION_KINDS = { rejected: "bad" };
 
 let current = null; // { id, overview, words } of the dataset on screen
 let editor;
@@ -17,19 +18,18 @@ let datasets;
 
 function clearAnswer() {
   clearFailure();
-  find("answer").replaceChildren(el("div", { class: "card waiting" }, "Count patients to see the result and each step that led to it."));
+  find("answer").replaceChildren(...(current ? [welcome(current, openQuestion)] : []));
 }
 
 function showView() {
   const wanted = location.hash.slice(1);
-  let view = wanted in VIEWS ? wanted : "ask";
+  let view = VIEWS.includes(wanted) ? wanted : "ask";
   if (!current && view !== "datasets") view = "empty";
-  for (const name of Object.keys(VIEWS)) find(`view-${name}`).hidden = name !== view;
+  for (const name of VIEWS) find(`view-${name}`).hidden = name !== view;
   for (const link of document.querySelectorAll("nav a")) {
     if (link.hash === `#${view}`) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
-  find("crumb").textContent = VIEWS[view];
   scrollTo(0, 0);
   if (view === "log") showLog().catch(showFailure);
 }
@@ -45,7 +45,8 @@ async function ask(event) {
   const button = event.target.querySelector("[type=submit]");
   const question = structuredClone(editor.question);
   const dataset = current;
-  clearAnswer();
+  clearFailure();
+  find("answer").replaceChildren(el("div", { class: "waiting" }, "Counting patients."));
   button.disabled = true;
   try {
     const result = await request(`/api/count?dataset=${dataset.id}`, { body: question });
@@ -53,6 +54,7 @@ async function ask(event) {
     if (dataset !== current || JSON.stringify(question) !== JSON.stringify(editor.question)) return;
     drawAnswer(find("answer"), { question, result, words: dataset.words, dataset, breakdowns: {}, fail: showFailure });
   } catch (error) {
+    clearAnswer();
     showFailure(error);
   } finally {
     button.disabled = false;
@@ -91,8 +93,8 @@ function showSafety({ leak_scan: { values_checked: checked, found }, attacks }) 
 function showTrust({ patients, files, leak_scan, min_count: least }) {
   const rows = Object.values(files).reduce((sum, total) => sum + total.read, 0);
   const short = rows < 1e6 ? number(rows) : `${(rows / 1e6).toFixed(2)}M`;
-  find("trust").replaceChildren(...[[`${number(patients)} patients`], [`${short} rows`], [`${leak_scan.found} leaks`, leak_scan.found ? "bad" : "good"],
-    [`k=${least} protected`]].map(([text, kind]) => el("li", { class: `pill ${kind ?? ""}` }, text)));
+  find("trust").replaceChildren(...[[`${number(patients)} patients`], [`${short} rows`], [`${leak_scan.found} leaks found`, leak_scan.found ? "bad" : "good"],
+    [`Groups under ${least} withheld`]].map(([text, kind]) => el("li", { class: `pill ${kind ?? ""}` }, text)));
 }
 
 async function showLog() {
@@ -149,7 +151,7 @@ async function loadDataset(id) {
   library.words = current.words;
   library.render();
   find("switcher-name").textContent = overview.name;
-  find("version").textContent = `v${overview.version} · ${overview.dataset.slice(0, 8)}`;
+  find("version").textContent = `Version ${overview.version}, dataset ${overview.dataset.slice(0, 8)}`;
   clearAnswer();
   showTrust(overview);
   showQuality(overview);

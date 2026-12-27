@@ -1,4 +1,5 @@
-// The question as a sentence. Selecting a part opens a small editor beside it.
+// The question as a patient wristband. Each printed field opens a small editor below it.
+// The whole sentence stays in the page as hidden text, so screen readers hear a question and not a form.
 import { el } from "./dom.js";
 import { COMPARE, HAS, KINDS } from "./words.js";
 
@@ -93,11 +94,12 @@ export class Editor {
     const pieces = parts.flatMap((part, i) => {
       const last = i === parts.length - 1;
       const mark = last ? "?" : i >= firstComma ? "," : "";
-      return [i > firstComma && last && criteria.length > 1 ? "and " : "", this.part(...part, mark), " "];
+      const joined = i > firstComma && last && criteria.length > 1;
+      return [joined ? el("span", { class: "sr" }, "and ") : "", this.part(...part, mark), " "];
     });
-    this.sentence.replaceChildren(`How many patients ${start?.kind === "drug" ? "" : "were "}`, ...pieces,
-      this.part("add", "+ Add condition", () => this.chooseKind(), "", "part add"));
-    this.sentence.querySelector(".add").setAttribute("aria-label", "Add a condition");
+    this.sentence.replaceChildren(el("span", { class: "clasp" }, "How many patients "),
+      start?.kind === "drug" ? "" : el("span", { class: "sr" }, "were "), ...pieces,
+      this.part("add", "add a condition", () => this.chooseKind(), "", "part add"));
   }
 
   // The comma or question mark sits inside the button, so it can never wrap onto the next line alone.
@@ -105,7 +107,13 @@ export class Editor {
     const open = this.popup.matches(":popover-open") && this.key === key;
     return el("button", { type: "button", class: open ? `${style} open` : style, "data-part": key, "aria-haspopup": "dialog",
       on: { click: (event) => { this.key = key; this.show(event.currentTarget, edit()); } } },
-      el("span", { class: "text" }, text), el("span", { class: "mark", "aria-hidden": "true" }, mark));
+      el("span", { class: "sr" }, text), el("span", { class: "sr", "aria-hidden": "true" }, mark), this.print(key));
+  }
+
+  print(key) {
+    const [label, value, note] = key === "add" ? ["", "Add a condition"] : this.words.printed(this.question, key);
+    return el("span", { class: "print", "aria-hidden": "true" },
+      label ? el("small", {}, label) : null, el("b", {}, value), note ? el("small", {}, note) : null);
   }
 
   show(part, fields) {

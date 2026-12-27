@@ -1,0 +1,37 @@
+/* Light paper, dark ink, and one red for what matters. Plaster pink is only ever something hidden. */
+:root {
+  --ink: #1f1614; --soft: #5f5350; --line: #dcd6d3; --gauze: #f8f6f5; --white: #ffffff;
+  --brand: #9c1f1c; --brand-deep: #7f1613; --brand-mid: #b5473d; --hover: #eee8e5; --figure: #ddd4cf;
+  --plaster: #f4b8a2; --plaster-pad: #fbdfd3; --plaster-ink: #4a1a0f; --bad: #c2121f;
+  --din: Bahnschrift, "DIN Alternate", "DIN Next", "Roboto Condensed", "Segoe UI", sans-serif;
+  --text: "Segoe UI Variable Text", "Segoe UI", -apple-system, "Helvetica Neue", sans-serif;
+  color-scheme: light;
+  font: 15px/1.5 var(--text);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--white); color: var(--ink); }
+h1, h2, h3, p, ul, ol, dl, dd { margin: 0; }
+h1, h2, h3 { font-family: var(--din); font-weight: 600; line-height: 1.1; text-wrap: balance; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 8px; top: 8px; padding: 8px 12px; background: var(--white); z-index: 9; }
+:focus-visible { outline: 3px solid var(--brand-mid); outline-offset: 2px; border-radius: 3px; }
+
+.masthead { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 32px; height: 64px; padding: 0 max(24px, (100% - 1200px) / 2); background: var(--white); border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: 10px; color: var(--ink); font: 600 23px/1 var(--din); text-decoration: none; }
+.masthead nav { display: flex; align-self: stretch; gap: 24px; }
+.masthead nav a { display: flex; align-items: center; border-bottom: 3px solid transparent; border-top: 3px solid transparent; color: var(--soft); text-decoration: none; white-space: nowrap; }
+.masthead nav a:hover { color: var(--brand); }
+.masthead nav a[aria-current] { border-bottom-color: var(--brand); color: var(--brand); font-weight: 600; }
+.masthead > :last-child { margin-left: auto; }
+
+button, .button { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 14px; border: 1px solid var(--brand); border-radius: 4px; background: none; color: var(--brand); font: 600 14px/1.2 var(--text); text-decoration: none; white-space: nowrap; cursor: pointer; }
+button:hover, .button:hover { background: var(--gauze); }
+button:disabled { opacity: .45; cursor: default; }
+.primary { background: var(--brand); color: var(--white); }
+.primary:hover:not(:disabled) { background: var(--brand-deep); }
+
+/* The sticking plaster: two straps around a paler pad. */
+.plaster { display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; color: var(--plaster-ink); font-weight: 600; white-space: nowrap; background: linear-gradient(90deg, var(--plaster) 18%, var(--plaster-pad) 18% 82%, var(--plaster) 82%); }
+.crowd { display: block; width: 100%; height: auto; }

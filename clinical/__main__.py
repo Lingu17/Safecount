@@ -88,8 +88,9 @@ def _serve(options):
     except ImportError as err:
         raise ClinicalError("the web interface needs: pip install -r requirements.txt") from err
     app = create_app(options.output, options.workspaces)
-    print(f"Open http://127.0.0.1:{options.port}")
-    uvicorn.run(app, host="127.0.0.1", port=options.port, log_level="warning")
+    print(f"Open http://127.0.0.1:{options.port}/home")
+    # Without a limit, one connection the browser never closed would keep Ctrl+C waiting forever.
+    uvicorn.run(app, host="127.0.0.1", port=options.port, log_level="warning", timeout_graceful_shutdown=3)
     return 0
 
 

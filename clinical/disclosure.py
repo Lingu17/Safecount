@@ -56,7 +56,7 @@ class Gate:
         self._everyone = _pack(everyone(dataset))
         rows = self._ledger.execute("SELECT cohort FROM release")
         self._released = {self._everyone}
-        self._equations = Equations(self._everyone).with_count(self._everyone)
+        self._equations = Equations(self._everyone, MIN_COUNT).with_count(self._everyone)
         for (packed,) in rows:
             cohort = int.from_bytes(packed, "big")
             self._released.add(cohort)
@@ -97,7 +97,7 @@ class Gate:
             return ANSWERED, size
         after = self._equations.with_count(cohort)
         nested = any(self._exposes(cohort, earlier) for earlier in self._released)
-        if nested or after.expose_group_under(MIN_COUNT):
+        if nested or after.expose_a_small_group():
             return ROUNDED, (size + ROUND_TO // 2) // ROUND_TO * ROUND_TO
         self._equations = after
         self._remember(cohort, size)

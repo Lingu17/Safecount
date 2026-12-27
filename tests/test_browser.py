@@ -21,7 +21,8 @@ def site(tmp_path_factory):
     (root / "key").write_bytes(KEY)
     folder = write_folder(root / "data", random_tables(5, 300))
     pipeline.build(folder, root / "out", root / "key")
-    server = uvicorn.Server(uvicorn.Config(create_app(root / "out"), host="127.0.0.1", port=0, log_level="error"))
+    server = uvicorn.Server(uvicorn.Config(create_app(root / "out"), host="127.0.0.1", port=0, log_level="error",
+                                           timeout_graceful_shutdown=3))
     thread = threading.Thread(target=server.run)
     thread.start()
     while not server.started:

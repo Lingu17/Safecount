@@ -5,92 +5,84 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Safecount</title>
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/theme.css">
 <link rel="stylesheet" href="/static/style.css">
 <script type="module" src="/static/app.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<aside class="side">
-  <a class="brand" href="#ask"><img src="/static/icon.svg" alt="" width="20" height="20">Safecount</a>
+<header class="masthead">
+  <a class="brand" href="/home" title="About Safecount"><img src="/static/icon.svg" alt="" width="34" height="34">Safecount</a>
   <nav aria-label="Main">
-    <a href="#ask"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>Ask a question</a>
-    <a href="#quality"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h6"/></svg>Data quality</a>
-    <a href="#safety"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 3 4v4c0 3 2 5 5 6 3-1 5-3 5-6V4z"/></svg>Safety</a>
-    <a href="#log"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg>Question log</a>
-    <a href="#datasets"><svg viewBox="0 0 16 16" aria-hidden="true"><ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/></svg>Datasets</a>
+    <a href="#ask">Ask a question</a><a href="#quality">Data quality</a><a href="#safety">Safety</a><a href="#log">Question log</a><a href="#datasets">Datasets</a>
   </nav>
-  <section class="library" aria-labelledby="library-title">
-    <h2 id="library-title">Questions</h2>
-    <ul id="library"></ul>
-  </section>
-  <p class="source" id="version"></p>
-</aside>
-<div class="column">
-  <header class="top">
-    <p class="crumb">Safecount <span aria-hidden="true">/</span> <b id="crumb">Ask a question</b></p>
-    <button type="button" id="switcher" class="switcher" popovertarget="switcher-list"><span class="sr">Dataset: </span><span id="switcher-name">Loading</span></button>
-    <ul id="trust" class="trust" aria-label="About this dataset"></ul>
-  </header>
-  <main id="main" tabindex="-1">
-    <div id="failure" class="failure" role="alert" hidden><span></span><button type="button" hidden>Try again</button></div>
+  <button type="button" id="switcher" class="switcher" popovertarget="switcher-list"><span class="sr">Dataset: </span><span id="switcher-name">Loading</span></button>
+</header>
+<main id="main" tabindex="-1">
+  <div id="failure" class="failure" role="alert" hidden><span></span><button type="button" hidden>Try again</button></div>
 
-    <section id="view-ask">
-      <form id="question" class="card query">
-        <h1 id="sentence" class="sentence"><span class="bone wide"></span><span class="bone"></span></h1>
+  <section id="view-ask">
+    <div class="ask">
+      <form id="question">
+        <h1 id="sentence" class="band"><span class="bone wide"></span></h1>
         <div class="actions">
-          <span class="hint">Select an underlined part to change it.</span>
-          <button type="button" id="save" aria-label="Save question">Save</button>
           <button class="primary" type="submit">Count patients</button>
+          <button type="button" id="save" aria-label="Save question">Save</button>
         </div>
       </form>
-      <div id="answer" aria-live="polite"></div>
-    </section>
+      <section class="library" aria-labelledby="library-title">
+        <h2 id="library-title">Start from a question</h2>
+        <ul id="library"></ul>
+      </section>
+    </div>
+    <div id="answer" aria-live="polite"></div>
+  </section>
 
-    <section id="view-quality" hidden>
-      <div class="heading"><h1>What cleaning changed</h1><button type="button" id="quality-report">Download report (JSON)</button></div>
-      <p class="lead">Every row is either stored or listed as rejected. The totals must add up, or nothing is published.</p>
-      <div class="card sheet"><table id="files"></table></div>
-      <div class="heading"><h2>Rules by rows affected</h2><div id="actions-filter"></div></div>
-      <div class="card sheet"><table id="rules"></table></div>
-    </section>
+  <section id="view-quality" class="page" hidden>
+    <div class="heading"><h1>What cleaning changed</h1><button type="button" id="quality-report">Download report (JSON)</button></div>
+    <p class="lead">Every row is either stored or listed as rejected. The totals must add up, or nothing is published.</p>
+    <div class="sheet"><table id="files"></table></div>
+    <div class="heading"><h2>Rules by rows affected</h2><div id="actions-filter"></div></div>
+    <div class="sheet"><table id="rules"></table></div>
+  </section>
 
-    <section id="view-safety" hidden>
-      <h1>What protects patients</h1>
-      <p class="lead" id="scan"></p>
-      <dl class="card promises">
-        <div><dt>Small groups</dt><dd>Fewer than 10 patients is always withheld, and 0 looks exactly the same as 9.</dd></div>
-        <div><dt>Combined answers</dt><dd>If a new count would let someone solve for a group of 1 to 9 people, it is rounded.</dd></div>
-        <div><dt>Identity</dt><dd>Names, addresses and ID numbers become made-up IDs. Each patient’s dates move together by up to a year.</dd></div>
-      </dl>
-      <div class="heading"><h2>Attacks on our own system</h2></div>
-      <div class="card sheet"><table id="attacks"></table></div>
-    </section>
+  <section id="view-safety" class="page" hidden>
+    <h1>What protects patients</h1>
+    <p class="lead" id="scan"></p>
+    <dl class="promises">
+      <div><dt>Small groups</dt><dd>Fewer than 10 patients is always withheld, and 0 looks exactly the same as 9.</dd></div>
+      <div><dt>Combined answers</dt><dd>If a new count could help someone solve for a group of 1 to 9 people, it is rounded.</dd></div>
+      <div><dt>Identity</dt><dd>Names, addresses and ID numbers become made-up IDs. Each patient’s dates move together by up to a year.</dd></div>
+    </dl>
+    <div class="heading"><h2>Attacks on our own system</h2></div>
+    <div class="sheet"><table id="attacks"></table></div>
+  </section>
 
-    <section id="view-log" hidden>
-      <h1>Question log</h1>
-      <p class="lead">Every question asked of this dataset and its outcome. Counts are never stored here.</p>
-      <div class="card sheet"><table id="history"></table></div>
-    </section>
+  <section id="view-log" class="page" hidden>
+    <h1>Question log</h1>
+    <p class="lead">Every question asked of this dataset and its outcome. Counts are never stored here.</p>
+    <div class="sheet"><table id="history"></table></div>
+  </section>
 
-    <section id="view-datasets" hidden>
-      <h1>Datasets</h1>
-      <p class="lead">Each dataset has its own database, secret key and question memory. Uploaded files are erased as soon as processing ends.</p>
-      <div id="builds"></div>
-      <div class="card sheet"><table id="datasets"></table></div>
-      <form id="upload" class="card upload">
-        <h2>Add a dataset</h2>
-        <label class="field">Dataset name<input id="dataset-name" maxlength="60" required autocomplete="off" placeholder="For example, Diabetes clinic 2026"></label>
-        <label class="drop-zone" id="drop-zone"><b>Drop the four CSV files here</b><span>or select them from your computer</span><input type="file" id="files-input" multiple accept=".csv,text/csv"></label>
-        <ul id="chosen" class="chosen"></ul>
-        <div class="actions"><span class="hint" id="upload-note" role="status"></span><button type="submit" class="primary" disabled>Upload and process</button></div>
-      </form>
-    </section>
+  <section id="view-datasets" class="page" hidden>
+    <h1>Datasets</h1>
+    <p class="lead">Each dataset has its own database, secret key and question memory. Uploaded files are erased as soon as processing ends.</p>
+    <div id="builds"></div>
+    <div class="sheet"><table id="dataset-list"></table></div>
+    <form id="upload" class="upload">
+      <h2>Add a dataset</h2>
+      <label class="field">Dataset name<input id="dataset-name" maxlength="60" required autocomplete="off" placeholder="For example, Diabetes clinic 2026"></label>
+      <label class="drop-zone" id="drop-zone"><b>Drop the four CSV files here</b><span>or select them from your computer</span><input type="file" id="files-input" multiple accept=".csv,text/csv"></label>
+      <ul id="chosen" class="chosen"></ul>
+      <div class="actions"><button type="submit" class="primary" disabled>Upload and process</button><span class="hint" id="upload-note" role="status"></span></div>
+    </form>
+  </section>
 
-    <section id="view-empty" hidden>
-      <div class="card empty-state"><h1>No dataset yet</h1><p>Add your four CSV files to start asking questions.</p><a class="button primary" href="#datasets">Add a dataset</a></div>
-    </section>
-  </main>
-</div>
+  <section id="view-empty" class="page empty-state" hidden>
+    <h1>No dataset yet</h1><p class="lead">Add your four CSV files to start asking questions.</p><a class="button primary" href="#datasets">Add a dataset</a>
+  </section>
+</main>
+<footer class="facts"><ul id="trust" aria-label="About this dataset"></ul><span id="version"></span></footer>
 <div id="switcher-list" class="editor menu" popover aria-label="Switch dataset"></div>
 <div id="editor" class="editor" popover role="dialog" aria-label="Edit this part of the question"></div>
 </body>
