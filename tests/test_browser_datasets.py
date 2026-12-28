@@ -152,6 +152,8 @@ def test_home_page_explains_and_leads_to_the_app(site, page, width):
     page.get_by_role("link", name="Safecount").click()
     playwright.expect(page.get_by_role("heading", level=1)).to_have_text("Count patients. Reveal no one.")
     playwright.expect(page.locator("#readout")).to_have_text("66")
+    # The page arrives with 66 in it; the crowd appears once the buttons work.
+    playwright.expect(page.locator("#crowd .chosen-people")).to_have_count(1)
     page.get_by_role("button", name="above 9.4%").click()
     playwright.expect(page.locator("#readout")).to_have_text("Withheld")
     playwright.expect(page.locator("#cover")).to_be_visible()
